@@ -21,8 +21,13 @@ public:
                     tf2::Vector3 offset);
 
     bool pushCubeWithPilz(const std::string& active_arm_name,
-                    const geometry_msgs::msg::PoseStamped& target_pose,
                     tf2::Vector3 push_offset);
+
+    bool moveToPose(const std::string& pose_name);
+
+    geometry_msgs::msg::PoseStamped generateStartPose(
+    const geometry_msgs::msg::PoseStamped& target_pose, 
+    tf2::Vector3 offset);
 
 private:
     rclcpp::Node::SharedPtr node_;
@@ -32,6 +37,9 @@ private:
     std::string left_group_name_;
     std::string right_group_name_;
     
-    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr servo_publisher_;
+    std::unordered_map<std::string, moveit::planning_interface::MoveGroupInterface*> movegroups_;
+
+    // rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr servo_publisher_;
+
     rclcpp::Logger logger_;
 };

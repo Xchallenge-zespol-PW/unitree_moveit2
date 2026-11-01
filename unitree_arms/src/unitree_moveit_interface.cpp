@@ -15,12 +15,12 @@ std::optional<geometry_msgs::msg::PoseStamped> UnitreeMoveitInterface::getTransf
     {
         // Poprawione zapytanie TF2 dla ROS 2 Humble z timeoutem jako tf2::duration
         geometry_msgs::msg::TransformStamped transformStamped = tf_buffer_.lookupTransform(
-            "odom", name, tf2::TimePointZero, tf2::durationFromSec(0.5)
+            "pelvis", name, tf2::TimePointZero, tf2::durationFromSec(0.5)
         );
 
         geometry_msgs::msg::PoseStamped pose;
         pose.header.stamp = transformStamped.header.stamp;
-        pose.header.frame_id = "odom";
+        pose.header.frame_id = "pelvis";
         pose.pose.position.x = transformStamped.transform.translation.x;
         pose.pose.position.y = transformStamped.transform.translation.y;
         pose.pose.position.z = transformStamped.transform.translation.z;
@@ -65,26 +65,20 @@ bool UnitreeMoveitInterface::moveToCube(const std::string& cube_name, const std:
     }
 
     geometry_msgs::msg::PoseStamped cube_pose = cubes_pos_[cube_name];
+    // geometry_msgs::msg::PoseStamped new_pose = arm_controller_.generateStartPose(cube_pose, tf2::Vector3{0.0, 0.10, 0.10});
+    // collision_manager_.addCube("test", new_pose);
+
     return arm_controller_.moveSingleArmWithCollisionAvoidance(
         arm_name,
         cube_pose,
-        tf2::Vector3{0, 0, 0});
+        tf2::Vector3{0, 0.10, 0.10});
 }
 
 bool UnitreeMoveitInterface::moveWithCube(const std::string& cube_name, const std::string& arm_name)
 {
-    if (cubes_pos_.find(cube_name) == cubes_pos_.end()) {
-        RCLCPP_ERROR(node_->get_logger(), "Nie znaleziono kostki o nazwie: %s", cube_name.c_str());
-        return false;
-    }
-
-    geometry_msgs::msg::PoseStamped cube_pose = cubes_pos_[cube_name];
-    collision_manager_.removeObject(cube_name);
-    
     bool success = arm_controller_.pushCubeWithPilz(
         arm_name,
-        cube_pose,
-        tf2::Vector3{0.1, 0, 0}); 
+        tf2::Vector3{0.0, 0.10, 0}); 
 
     auto updated_pose_opt = getTransformByName(cube_name);
     if(updated_pose_opt.has_value())
@@ -98,5 +92,10 @@ bool UnitreeMoveitInterface::moveWithCube(const std::string& cube_name, const st
 
 bool UnitreeMoveitInterface::moveToStart()
 {
-    return true;
+    return arm_controller_.moveToPose("safe_pose");
+}
+
+bool UnitreeMoveitInterface::handsUpPose()
+{
+    arm_controller_.moveToPose("exercise_1_start");
 }

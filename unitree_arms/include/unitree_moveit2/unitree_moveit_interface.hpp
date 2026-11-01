@@ -20,6 +20,7 @@ public:
     bool moveToCube(const std::string& cube_name, const std::string& arm_name);
     bool moveWithCube(const std::string& cube_name, const std::string& arm_name);
     bool moveToStart();
+    bool handsUpPose();
 
 private:
     std::optional<geometry_msgs::msg::PoseStamped> getTransformByName(const std::string& name);

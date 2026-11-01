@@ -55,10 +55,14 @@ ament_target_dependencies(
 # Podpinamy naszą bibliotekę do pliku wykonywalnego
 target_link_libraries(logic_node_test unitree_arms_core)
 
-# Instalacja
 install(
   DIRECTORY include/
   DESTINATION include
+)
+
+install(
+  DIRECTORY launch/
+  DESTINATION share/${PROJECT_NAME}/launch
 )
 
 install(TARGETS
