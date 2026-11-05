@@ -42,7 +42,7 @@ void UnitreeMoveitInterface::init()
     {
         std::string new_cube_name = "cube_" + std::to_string(i);
         auto cube_opt = getTransformByName(new_cube_name);
-        
+
         if(cube_opt.has_value())
         {
             // Przekazujemy cały PoseStamped, bo collision_manager teraz tego oczekuje
@@ -106,5 +106,5 @@ bool UnitreeMoveitInterface::moveToStart()
 
 bool UnitreeMoveitInterface::handsUpPose()
 {
-    arm_controller_.moveToPose("exercise_1_start");
+    return arm_controller_.moveToPose("exercise_1_start");
 }

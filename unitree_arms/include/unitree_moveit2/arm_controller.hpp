@@ -30,6 +30,8 @@ public:
     const geometry_msgs::msg::PoseStamped& target_pose, 
     tf2::Vector3 offset);
 
+    
+
 private:
     rclcpp::Node::SharedPtr node_;
     moveit::planning_interface::MoveGroupInterface left_arm_;

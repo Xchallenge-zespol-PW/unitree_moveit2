@@ -19,8 +19,7 @@ int main(int argc, char **argv)
 
     RCLCPP_INFO(node->get_logger(), "Uruchamianie interfejsu testowego MoveIt...");
     UnitreeMoveitInterface robot_interface(node);
-
-    robot_interface.init();
+    robot_interface.handsUpPose();
     robot_interface.init();
     rclcpp::sleep_for(std::chrono::seconds(5));
     robot_interface.moveToStart();
