@@ -2,16 +2,20 @@
 
 ArmController::ArmController(rclcpp::Node::SharedPtr node,
                              const std::string& left_group_name,
-                             const std::string& right_group_name)
+                             const std::string& right_group_name,
+                             const std::string& both_group_name)
     : node_(node),
       left_arm_(node, left_group_name),
       right_arm_(node, right_group_name),
+      both_arms_(node, both_group_name),
       logger_(rclcpp::get_logger("ArmController")),
       left_group_name_(left_group_name),
-      right_group_name_(right_group_name)
+      right_group_name_(right_group_name),
+      both_group_name_(both_group_name)
 {
     movegroups_[left_group_name_] = &left_arm_;
     movegroups_[right_group_name_] = &right_arm_;
+    movegroups_[both_group_name_] = &both_arms_;
 
     left_arm_.setPlanningTime(5.0);
     left_arm_.setGoalPositionTolerance(0.06);
@@ -20,6 +24,10 @@ ArmController::ArmController(rclcpp::Node::SharedPtr node,
     right_arm_.setPlanningTime(5.0);
     right_arm_.setGoalPositionTolerance(0.06);
     right_arm_.setGoalOrientationTolerance(0.1);
+
+    both_arms_.setPlanningTime(5.0);
+    both_arms_.setGoalPositionTolerance(0.06);
+    both_arms_.setGoalOrientationTolerance(0.1);
 
     // servo_publisher_ = node_->create_publisher<geometry_msgs::msg::TwistStamped>(
     //     "/servo_node/delta_twist_cmds", 10);
@@ -131,15 +139,13 @@ bool ArmController::pushCubeWithPilz(
 
 bool ArmController::moveToPose(const std::string& pose_name)
 {
-    moveit::planning_interface::MoveGroupInterface move_group(node_, "both_arms");
-
-    move_group.setNamedTarget(pose_name);
+    both_arms_.setNamedTarget(pose_name);
 
     moveit::planning_interface::MoveGroupInterface::Plan my_plan;
-    bool success = (move_group.plan(my_plan) == moveit::core::MoveItErrorCode::SUCCESS);
+    bool success = (both_arms_.plan(my_plan) == moveit::core::MoveItErrorCode::SUCCESS);
 
     if (success) {
-        move_group.execute(my_plan);
+        both_arms_.execute(my_plan); //jak nie działa to można async_execute(my_plan)
         RCLCPP_INFO(node_->get_logger(), "Robot powrócił do stałej pozycji!");
         return true;
     } else {

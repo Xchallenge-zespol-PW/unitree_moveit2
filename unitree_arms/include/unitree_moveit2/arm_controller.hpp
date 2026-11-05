@@ -14,7 +14,8 @@ class ArmController
 public:
     ArmController(rclcpp::Node::SharedPtr node,
                   const std::string& left_group_name = "left_arm",
-                  const std::string& right_group_name = "right_arm");
+                  const std::string& right_group_name = "right_arm",
+                  const std::string& both_group_name = "both_arms");
 
     bool moveSingleArmWithCollisionAvoidance(const std::string& active_arm_name,
                     const geometry_msgs::msg::PoseStamped& target_pose,
@@ -33,9 +34,11 @@ private:
     rclcpp::Node::SharedPtr node_;
     moveit::planning_interface::MoveGroupInterface left_arm_;
     moveit::planning_interface::MoveGroupInterface right_arm_;
+    moveit::planning_interface::MoveGroupInterface both_arms_;
     
     std::string left_group_name_;
     std::string right_group_name_;
+    std::string both_group_name_;
     
     std::unordered_map<std::string, moveit::planning_interface::MoveGroupInterface*> movegroups_;
 

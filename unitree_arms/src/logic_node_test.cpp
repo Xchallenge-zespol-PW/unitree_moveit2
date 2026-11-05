@@ -8,7 +8,7 @@ int main(int argc, char **argv)
     auto node = std::make_shared<rclcpp::Node>("unitree_test_node");
 
     // Wymuszenie czasu symulowanego
-    node->set_parameter(rclcpp::Parameter("use_sim_time", true));
+    node->set_parameter(rclcpp::Parameter("use_sim_time", false));
 
     // Uruchomienie executora w osobnym wątku, żeby węzeł mógł stale odbierać /clock
     auto executor = std::make_shared<rclcpp::executors::MultiThreadedExecutor>();
@@ -20,7 +20,7 @@ int main(int argc, char **argv)
     RCLCPP_INFO(node->get_logger(), "Uruchamianie interfejsu testowego MoveIt...");
     UnitreeMoveitInterface robot_interface(node);
 
-    robot_interface.handsUpPose();
+    robot_interface.init();
     robot_interface.init();
     rclcpp::sleep_for(std::chrono::seconds(5));
     robot_interface.moveToStart();

@@ -37,6 +37,7 @@ std::optional<geometry_msgs::msg::PoseStamped> UnitreeMoveitInterface::getTransf
 
 void UnitreeMoveitInterface::init()
 {
+    RCLCPP_INFO(node_->get_logger(), "Inicjalizacja sceny planowania MoveIt...");
     for(int i = 1; i <= 4; i++)
     {
         std::string new_cube_name = "cube_" + std::to_string(i);
@@ -48,12 +49,20 @@ void UnitreeMoveitInterface::init()
             collision_manager_.addCube(new_cube_name, cube_opt.value(), 0.05);
             cubes_pos_[new_cube_name] = cube_opt.value();
         }
+        else 
+        {
+            RCLCPP_WARN(node_->get_logger(), "Nie udało się pobrać TF dla kostki: %s", new_cube_name.c_str());
+        }
     }
     
     auto table_opt = getTransformByName("table");
     if(table_opt.has_value())
     {
         collision_manager_.addTable("table", table_opt.value(), tf2::Vector3{1.8, 0.8, 0.72});
+    }
+    else 
+    {
+        RCLCPP_WARN(node_->get_logger(), "Nie udało się pobrać TF dla stołu.");
     }
 }
 
