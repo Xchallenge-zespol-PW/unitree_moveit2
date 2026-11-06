@@ -19,9 +19,20 @@ int main(int argc, char **argv)
 
     RCLCPP_INFO(node->get_logger(), "Uruchamianie interfejsu testowego MoveIt...");
     UnitreeMoveitInterface robot_interface(node);
-    robot_interface.handsUpPose();
-    robot_interface.init();
+    if(robot_interface.handsUpPose())
+    {
+        robot_interface.init();
+        RCLCPP_INFO(node->get_logger(), "Pozycja rąk w górę ustawiona pomyślnie.");
+    }
+    else 
+    {
+        RCLCPP_ERROR(node->get_logger(), "Nie udało się ustawić pozycji rąk w górę. Sprawdź, czy robot jest w stanie początkowym.");
+        rclcpp::shutdown();
+        return 1;
+    }
+    
     rclcpp::sleep_for(std::chrono::seconds(5));
+
     robot_interface.moveToStart();
 
     rclcpp::sleep_for(std::chrono::seconds(2));
