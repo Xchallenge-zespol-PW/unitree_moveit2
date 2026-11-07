@@ -1,5 +1,8 @@
 #include "unitree_moveit2/arm_controller.hpp"
 
+#include <chrono>
+#include <cmath>
+
 ArmController::ArmController(rclcpp::Node::SharedPtr node,
                              const std::string& left_group_name,
                              const std::string& right_group_name,
@@ -31,6 +34,9 @@ ArmController::ArmController(rclcpp::Node::SharedPtr node,
 
     // servo_publisher_ = node_->create_publisher<geometry_msgs::msg::TwistStamped>(
     //     "/servo_node/delta_twist_cmds", 10);
+
+    waist_publisher_ = node_->create_publisher<trajectory_msgs::msg::JointTrajectory>(
+        "/waist_yaw_controller/joint_trajectory", rclcpp::SystemDefaultsQoS());
 }
 
 geometry_msgs::msg::PoseStamped ArmController::generateStartPose(
@@ -57,7 +63,10 @@ geometry_msgs::msg::PoseStamped ArmController::generateStartPose(
 bool ArmController::moveSingleArmWithCollisionAvoidance(
      const std::string& active_arm_name,
      const geometry_msgs::msg::PoseStamped& target_pose,
-     tf2::Vector3 offset)
+     tf2::Vector3 offset,
+     double position_tolerance,
+     double orientation_tolerance,
+     double planning_time)
 {
     using moveit::planning_interface::MoveGroupInterface;
     
@@ -72,6 +81,11 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
 
     move_group.setPoseTarget(start_pose);
 
+    // Ustawiane przy każdym ruchu, bo pushCubeWithPilz zostawia w move_group własne tolerancje
+    move_group.setGoalPositionTolerance(position_tolerance);
+    move_group.setGoalOrientationTolerance(orientation_tolerance);
+    move_group.setPlanningTime(planning_time);
+
     move_group.setPlanningPipelineId("ompl");
     move_group.setPlannerId("RRTConnect");
 
@@ -85,8 +99,7 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
         return false;
     }
 
-    move_group.execute(plan_active);
-    return true;
+    return executePlan(move_group, plan_active);
 }
 
 bool ArmController::pushCubeWithPilz(
@@ -133,23 +146,90 @@ bool ArmController::pushCubeWithPilz(
         return false;
     }
 
-    move_group.execute(plan_active);
-    return true;
+    return executePlan(move_group, plan_active);
 }
 
 bool ArmController::moveToPose(const std::string& pose_name)
 {
     both_arms_.setNamedTarget(pose_name);
 
+    // Końcowa walidacja MoveIt sprawdza ścieżkę gęściej niż RRT i czasem ją odrzuca
+    // (Computed path is not valid). Kolejne losowanie zwykle przechodzi, a plan trwa ułamek sekundy.
+    constexpr int kPlanningAttempts = 3;
+
     moveit::planning_interface::MoveGroupInterface::Plan my_plan;
-    bool success = (both_arms_.plan(my_plan) == moveit::core::MoveItErrorCode::SUCCESS);
+    bool success = false;
+    for (int attempt = 0; attempt < kPlanningAttempts && !success; ++attempt) {
+        success = (both_arms_.plan(my_plan) == moveit::core::MoveItErrorCode::SUCCESS);
+    }
 
     if (success) {
-        both_arms_.execute(my_plan); //jak nie działa to można async_execute(my_plan)
+        //jak nie działa to można async_execute(my_plan)
+        if (!executePlan(both_arms_, my_plan)) {
+            RCLCPP_ERROR(node_->get_logger(), "Nie udało się wykonać ruchu do stałej pozycji.");
+            return false;
+        }
         RCLCPP_INFO(node_->get_logger(), "Robot powrócił do stałej pozycji!");
         return true;
     } else {
         RCLCPP_ERROR(node_->get_logger(), "Nie udało się zaplanować ruchu do stałej pozycji.");
         return false;
+    }
+}
+
+bool ArmController::executePlan(
+    moveit::planning_interface::MoveGroupInterface& move_group,
+    const moveit::planning_interface::MoveGroupInterface::Plan& plan)
+{
+    return !stopped_ && move_group.execute(plan) == moveit::core::MoveItErrorCode::SUCCESS;
+}
+
+void ArmController::stop()
+{
+    stopped_ = true;
+
+    // Zdarzenie "stop" zatrzymuje w move_group całe wykonywanie, także ruchy pozostałych grup.
+    left_arm_.stop();
+}
+
+bool ArmController::moveWaist(double yaw, double duration)
+{
+    if (stopped_) {
+        return false;
+    }
+
+    trajectory_msgs::msg::JointTrajectoryPoint point;
+    point.positions = {yaw};
+    point.time_from_start = rclcpp::Duration::from_seconds(duration);
+
+    trajectory_msgs::msg::JointTrajectory trajectory;
+    trajectory.joint_names = {"waist_yaw_joint"};
+    trajectory.points.push_back(point);
+    waist_publisher_->publish(trajectory);
+
+    // Topic nie zwraca wyniku, więc koniec ruchu rozpoznajemy po stanie przegubu.
+    constexpr double kYawTolerance = 0.03;
+    constexpr double kExtraWait = 2.0;
+    const auto deadline = std::chrono::steady_clock::now() +
+        std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::chrono::duration<double>(duration + kExtraWait));
+
+    while (!stopped_ && rclcpp::ok() && std::chrono::steady_clock::now() < deadline) {
+        const auto state = left_arm_.getCurrentState(1.0);
+        if (state && std::abs(state->getVariablePosition("waist_yaw_joint") - yaw) < kYawTolerance) {
+            return true;
+        }
+        rclcpp::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    RCLCPP_WARN(node_->get_logger(), "Talia nie osiągnęła pozycji %.2f rad.", yaw);
+    return false;
+}
+
+void ArmController::setVelocityScaling(double scaling)
+{
+    for (auto* move_group : {&left_arm_, &right_arm_, &both_arms_}) {
+        move_group->setMaxVelocityScalingFactor(scaling);
+        move_group->setMaxAccelerationScalingFactor(scaling);
     }
 }

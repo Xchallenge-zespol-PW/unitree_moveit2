@@ -3,16 +3,18 @@
 #include <string>
 #include <unordered_map>
 #include <optional>
+#include <vector>
 #include <rclcpp/rclcpp.hpp>
 
 #include "unitree_moveit2/collision_manager.hpp"
 #include "unitree_moveit2/arm_controller.hpp"
 
 #include <geometry_msgs/msg/pose_stamped.hpp>
+#include <tf2/LinearMath/Vector3.h>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 
-class UnitreeMoveitInterface 
+class UnitreeMoveitInterface
 {
 public:
     UnitreeMoveitInterface(rclcpp::Node::SharedPtr node);
@@ -22,9 +24,53 @@ public:
     bool moveToStart();
     bool handsUpPose();
 
-private:
+    // Pozycja ramki TF względem pelvis. Pusta, gdy TF jej nie zna.
     std::optional<geometry_msgs::msg::PoseStamped> getTransformByName(const std::string& name);
 
+    // Czy TF zna już ramkę: bez czekania i bez logów.
+    bool hasTransform(const std::string& name);
+
+    // Usuwa wszystkie obiekty ze sceny kolizji.
+    void clearScene();
+
+    // Ustawia kostkę o krawędzi size w scenie kolizji, w RViz w podanym kolorze.
+    void setCube(const std::string& cube_name, const geometry_msgs::msg::PoseStamped& pose, double size,
+                 const std::optional<std_msgs::msg::ColorRGBA>& color = std::nullopt);
+
+    // Ustawia stół w scenie kolizji i jako marker RViz. Pose to środek prostopadłościanu.
+    void setTable(const geometry_msgs::msg::PoseStamped& pose, const tf2::Vector3& size);
+
+    // Ruch bezkolizyjny nadgarstka (OMPL) do transformaty ataku. Pchnięcie startuje z miejsca, w którym
+    // dłoń faktycznie stanęła, więc tolerancja pozycji musi być wyraźnie mniejsza od kostki.
+    bool moveToAttackPose(const std::string& arm_name,
+                          const geometry_msgs::msg::PoseStamped& attack_pose,
+                          double position_tolerance = 0.005,
+                          double orientation_tolerance = 0.05,
+                          double planning_time = 1.5);
+
+    // Pcha jednym ruchem liniowym (Pilz LIN) wszystkie kostki z cube_names (jedną lub dwie sąsiednie):
+    // dłoń jedzie o hand_offset (w ramce pelvis), a po udanym ruchu kostki w scenie przesuwają się o
+    // cube_offset. Potem dłoń odsuwa się o retreat_distance. Kostki z cube_names i ignored_cubes znikają
+    // na ten czas ze sceny kolizji, a reszta sceny, w tym stół, dalej obowiązuje.
+    // Zwraca false, gdy nie udało się wykonać pchnięcia.
+    bool moveWithCubes(const std::vector<std::string>& cube_names,
+                       const std::string& arm_name,
+                       const tf2::Vector3& hand_offset,
+                       const tf2::Vector3& cube_offset,
+                       double retreat_distance,
+                       const std::vector<std::string>& ignored_cubes = {});
+
+    // Obraca talię (yaw w radianach, ruch trwa duration sekund). Ramiona powinny stać w safe_pose:
+    // ten ruch nie jest planowany przez MoveIt.
+    bool moveWaist(double yaw, double duration);
+
+    // Skalowanie prędkości i przyspieszenia kolejnych ruchów ramion (0, 1].
+    void setVelocityScaling(double scaling);
+
+    // Przerywa wykonywany ruch ramion i odrzuca wszystkie kolejne ruchy. Bezpieczne z innego wątku.
+    void stop();
+
+private:
     rclcpp::Node::SharedPtr node_;
     ArmController arm_controller_;
     CollisionManager collision_manager_;
@@ -35,4 +81,6 @@ private:
 
     // Mapa przechowująca pozycje kostek
     std::unordered_map<std::string, geometry_msgs::msg::PoseStamped> cubes_pos_;
+    std::unordered_map<std::string, double> cube_sizes_;
+    std::unordered_map<std::string, std::optional<std_msgs::msg::ColorRGBA>> cube_colors_;
 };

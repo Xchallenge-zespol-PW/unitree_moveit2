@@ -15,6 +15,9 @@ find_package(moveit_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(tf2_ros REQUIRED) # <-- DODANO: Wymagane dla transformacji TF2
+find_package(std_msgs REQUIRED)
+find_package(trajectory_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
 
 # 1. Tworzymy bibliotekę z logiki robota (klasy pomocnicze)
 add_library(unitree_arms_core
@@ -40,6 +43,9 @@ ament_target_dependencies(
   "tf2"
   "tf2_geometry_msgs"
   "tf2_ros"
+  "std_msgs"
+  "trajectory_msgs"
+  "visualization_msgs"
 )
 
 # 2. Tworzymy plik wykonywalny (węzeł testowy / główny)
@@ -66,9 +72,32 @@ install(
 )
 
 install(TARGETS
-  unitree_arms_core
   logic_node_test
   DESTINATION lib/${PROJECT_NAME}
+)
+
+# Biblioteka eksportowana dla innych pakietów (np. unitree_controllers)
+install(
+  TARGETS unitree_arms_core
+  EXPORT unitree_arms_coreTargets
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
+
+ament_export_targets(unitree_arms_coreTargets HAS_LIBRARY_TARGET)
+ament_export_dependencies(
+  moveit_ros_planning_interface
+  rclcpp
+  geometry_msgs
+  shape_msgs
+  moveit_msgs
+  tf2
+  tf2_geometry_msgs
+  tf2_ros
+  std_msgs
+  trajectory_msgs
+  visualization_msgs
 )
 
 if(BUILD_TESTING)
