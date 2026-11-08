@@ -161,7 +161,10 @@ bool UnitreeMoveitInterface::moveWithCube(const std::string& cube_name, const st
 
 bool UnitreeMoveitInterface::hasTransform(const std::string& name)
 {
-    return tf_buffer_.canTransform("pelvis", name, tf2::TimePointZero);
+    // Z buforem na błąd tf2 nie drukuje ostrzeżenia o nieznanej ramce, a czekanie na wizję
+    // sprawdza ramki co chwilę.
+    std::string error;
+    return tf_buffer_.canTransform("pelvis", name, tf2::TimePointZero, &error);
 }
 
 void UnitreeMoveitInterface::clearScene()
