@@ -1,5 +1,6 @@
 #include "unitree_moveit2/arm_controller.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -31,6 +32,9 @@ ArmController::ArmController(rclcpp::Node::SharedPtr node,
     both_arms_.setPlanningTime(5.0);
     both_arms_.setGoalPositionTolerance(0.06);
     both_arms_.setGoalOrientationTolerance(0.1);
+
+    both_arms_pipeline_id_ = both_arms_.getPlanningPipelineId();
+    both_arms_planner_id_ = both_arms_.getPlannerId();
 
     // servo_publisher_ = node_->create_publisher<geometry_msgs::msg::TwistStamped>(
     //     "/servo_node/delta_twist_cmds", 10);
@@ -177,6 +181,55 @@ bool ArmController::moveToPose(const std::string& pose_name)
         RCLCPP_ERROR(node_->get_logger(), "Nie udało się zaplanować ruchu do stałej pozycji.");
         return false;
     }
+}
+
+bool ArmController::moveThroughPoses(const std::vector<std::string>& pose_names, double tolerance)
+{
+    const auto state = both_arms_.getCurrentState(10.0);
+    if (!state) {
+        RCLCPP_ERROR(node_->get_logger(), "Brak aktualnego stanu robota: ręce zostają na miejscu.");
+        return false;
+    }
+
+    // Trasa od początku z rąk, które już są dalej na niej, mogłaby je przeprowadzić przez przód.
+    std::size_t first = 0;
+    for (std::size_t i = 0; i < pose_names.size(); ++i) {
+        const auto target = both_arms_.getNamedTargetValues(pose_names[i]);
+        if (target.empty()) {
+            RCLCPP_ERROR(node_->get_logger(), "Brak pozy %s w SRDF.", pose_names[i].c_str());
+            return false;
+        }
+
+        double distance = 0.0;
+        for (const auto& [joint, value] : target) {
+            distance = std::max(distance, std::abs(state->getVariablePosition(joint) - value));
+        }
+        if (distance < tolerance) {
+            first = i + 1;
+        }
+    }
+
+    both_arms_.setPlanningPipelineId("pilz_industrial_motion_planner");
+    both_arms_.setPlannerId("PTP");
+
+    bool success = true;
+    for (std::size_t i = first; i < pose_names.size() && success; ++i) {
+        both_arms_.setNamedTarget(pose_names[i]);
+
+        moveit::planning_interface::MoveGroupInterface::Plan plan;
+        if (both_arms_.plan(plan) != moveit::core::MoveItErrorCode::SUCCESS) {
+            RCLCPP_ERROR(node_->get_logger(), "Nie udało się zaplanować ruchu (Pilz PTP) do pozy %s.", pose_names[i].c_str());
+            success = false;
+        } else if (!executePlan(both_arms_, plan)) {
+            RCLCPP_ERROR(node_->get_logger(), "Nie udało się wykonać ruchu do pozy %s.", pose_names[i].c_str());
+            success = false;
+        }
+    }
+
+    both_arms_.setPlanningPipelineId(both_arms_pipeline_id_);
+    both_arms_.setPlannerId(both_arms_planner_id_);
+
+    return success;
 }
 
 bool ArmController::executePlan(

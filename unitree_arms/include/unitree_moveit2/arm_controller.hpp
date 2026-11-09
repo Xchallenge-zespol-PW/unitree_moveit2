@@ -2,6 +2,8 @@
 
 #include <atomic>
 #include <string>
+#include <unordered_map>
+#include <vector>
 #include <rclcpp/rclcpp.hpp>
 #include <moveit/move_group_interface/move_group_interface.h>
 #include <geometry_msgs/msg/pose_stamped.hpp>
@@ -30,6 +32,11 @@ public:
                     tf2::Vector3 push_offset);
 
     bool moveToPose(const std::string& pose_name);
+
+    // Przejeżdża obiema rękami przez kolejne pozy z SRDF, każdą ruchem Pilz PTP: prosto w przestrzeni
+    // przegubów, więc droga dłoni jest z góry znana, a nie losowa jak w RRT. Zaczyna od pozy za
+    // ostatnią, w której ręce już stoją (każdy przegub bliżej niż tolerance [rad]).
+    bool moveThroughPoses(const std::vector<std::string>& pose_names, double tolerance = 0.05);
 
     // Obraca talię przez /waist_yaw_controller/joint_trajectory, poza MoveIt: bez planowania
     // i sprawdzania kolizji, więc ramiona powinny wtedy stać w bezpiecznej pozycji.
@@ -62,6 +69,10 @@ private:
     std::string both_group_name_;
     
     std::unordered_map<std::string, moveit::planning_interface::MoveGroupInterface*> movegroups_;
+
+    // Planer both_arms_ z konfiguracji: moveToPose planuje nim, także po moveThroughPoses.
+    std::string both_arms_pipeline_id_;
+    std::string both_arms_planner_id_;
 
     // rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr servo_publisher_;
     rclcpp::Publisher<trajectory_msgs::msg::JointTrajectory>::SharedPtr waist_publisher_;

@@ -276,3 +276,8 @@ bool UnitreeMoveitInterface::handsUpPose()
 {
     return arm_controller_.moveToPose("exercise_1_start");
 }
+
+bool UnitreeMoveitInterface::raiseArmsToStart()
+{
+    return arm_controller_.moveThroughPoses({"exercise_1_side", "exercise_1_side_up", "exercise_1_start"});
+}

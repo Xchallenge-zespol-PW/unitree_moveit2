@@ -94,6 +94,45 @@
         <joint name="right_wrist_yaw_joint" value="-0.0002" />
     </group_state>
 
+    <!-- Waypoints of the raise from the hanging arms to exercise_1_start (raiseArmsToStart): straight
+         arms out to the side, then turned about their own axis, then up to the side. The direct move
+         swings them forward over the table. Roll 1.85 points the arm along the shoulder pitch axis
+         (16 deg above horizontal), so the pitch change only turns it about its own axis. -->
+    <group_state name="exercise_1_side" group="both_arms">
+        <joint name="left_elbow_joint" value="1.5718" />
+        <joint name="left_shoulder_pitch_joint" value="0" />
+        <joint name="left_shoulder_roll_joint" value="1.85" />
+        <joint name="left_shoulder_yaw_joint" value="0" />
+        <joint name="left_wrist_pitch_joint" value="0" />
+        <joint name="left_wrist_roll_joint" value="0" />
+        <joint name="left_wrist_yaw_joint" value="0" />
+        <joint name="right_elbow_joint" value="1.5660" />
+        <joint name="right_shoulder_pitch_joint" value="0" />
+        <joint name="right_shoulder_roll_joint" value="-1.85" />
+        <joint name="right_shoulder_yaw_joint" value="0" />
+        <joint name="right_wrist_pitch_joint" value="0" />
+        <joint name="right_wrist_roll_joint" value="0" />
+        <joint name="right_wrist_yaw_joint" value="0" />
+    </group_state>
+
+    <!-- exercise_1_start with the arms still out to the side -->
+    <group_state name="exercise_1_side_up" group="both_arms">
+        <joint name="left_elbow_joint" value="1.5718" />
+        <joint name="left_shoulder_pitch_joint" value="-3.0874" />
+        <joint name="left_shoulder_roll_joint" value="1.85" />
+        <joint name="left_shoulder_yaw_joint" value="0.0003" />
+        <joint name="left_wrist_pitch_joint" value="0.0106" />
+        <joint name="left_wrist_roll_joint" value="0.0001" />
+        <joint name="left_wrist_yaw_joint" value="0.0002" />
+        <joint name="right_elbow_joint" value="1.5660" />
+        <joint name="right_shoulder_pitch_joint" value="-3.0875" />
+        <joint name="right_shoulder_roll_joint" value="-1.85" />
+        <joint name="right_shoulder_yaw_joint" value="0.0191" />
+        <joint name="right_wrist_pitch_joint" value="0.0105" />
+        <joint name="right_wrist_roll_joint" value="-0.0001" />
+        <joint name="right_wrist_yaw_joint" value="0.0001" />
+    </group_state>
+
     <!--END EFFECTOR: Purpose: Represent information about an end effector.-->
     <end_effector name="left_hand" parent_link="left_wrist_yaw_link" group="left_hand" parent_group="left_arm"/>
     <end_effector name="right_hand" parent_link="right_wrist_yaw_link" group="right_hand" parent_group="right_arm"/>

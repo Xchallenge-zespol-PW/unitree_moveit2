@@ -24,6 +24,11 @@ public:
     bool moveToStart();
     bool handsUpPose();
 
+    // Podnosi opuszczone ręce do exercise_1_start bokiem, nie przodem, gdzie stoi stół: wyprostowane
+    // na bok (exercise_1_side), obrót wokół własnej osi (exercise_1_side_up), potem w górę.
+    // Ruchy Pilz PTP, bez losowania drogi, więc nie wymagają stołu w scenie kolizji.
+    bool raiseArmsToStart();
+
     // Pozycja ramki TF względem pelvis. Pusta, gdy TF jej nie zna.
     std::optional<geometry_msgs::msg::PoseStamped> getTransformByName(const std::string& name);
 
