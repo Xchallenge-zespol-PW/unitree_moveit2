@@ -157,11 +157,13 @@ bool ArmController::moveToPose(const std::string& pose_name)
     // (Computed path is not valid). Kolejne losowanie zwykle przechodzi, a plan trwa ułamek sekundy.
     constexpr int kPlanningAttempts = 3;
 
+    both_arms_.setStartStateToCurrentState();
     moveit::planning_interface::MoveGroupInterface::Plan my_plan;
     bool success = false;
     for (int attempt = 0; attempt < kPlanningAttempts && !success; ++attempt) {
         success = (both_arms_.plan(my_plan) == moveit::core::MoveItErrorCode::SUCCESS);
     }
+
 
     if (success) {
         //jak nie działa to można async_execute(my_plan)
