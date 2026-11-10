@@ -173,6 +173,7 @@ void UnitreeMoveitInterface::clearScene()
     cubes_pos_.clear();
     cube_sizes_.clear();
     cube_colors_.clear();
+    table_pose_.reset();
 }
 
 void UnitreeMoveitInterface::setCube(const std::string& cube_name, const geometry_msgs::msg::PoseStamped& pose, double size,
@@ -186,6 +187,8 @@ void UnitreeMoveitInterface::setCube(const std::string& cube_name, const geometr
 
 void UnitreeMoveitInterface::setTable(const geometry_msgs::msg::PoseStamped& pose, const tf2::Vector3& size)
 {
+    table_pose_ = pose;
+    table_size_ = size;
     collision_manager_.addTable("table", pose, size);
 }
 
@@ -213,7 +216,8 @@ bool UnitreeMoveitInterface::moveWithCubes(
     const tf2::Vector3& hand_offset,
     const tf2::Vector3& cube_offset,
     double retreat_distance,
-    const std::vector<std::string>& ignored_cubes)
+    const std::vector<std::string>& ignored_cubes,
+    double retreat_lift)
 {
     std::vector<std::string> released_cubes = cube_names;
     released_cubes.insert(released_cubes.end(), ignored_cubes.begin(), ignored_cubes.end());
@@ -224,13 +228,28 @@ bool UnitreeMoveitInterface::moveWithCubes(
         collision_manager_.removeObject(cube_name);
     }
 
+    // Ramię opada pod własnym ciężarem, więc zmierzona płytka stoi czasem w marginesie stołu: MoveIt
+    // odrzuciłby wtedy pchnięcie i odjazd, a dłoń zostałaby przy stole. Pchnięcie jest poziome,
+    // a odjazd idzie w górę, więc stół nie jest tu potrzebny.
+    if(table_pose_)
+    {
+        collision_manager_.removeObject("table");
+    }
+
     const bool success = arm_controller_.pushCubeWithPilz(arm_name, hand_offset);
 
-    // Odjazd przed powrotem kostek do sceny: inaczej kolejny plan startowałby w kolizji z dotykaną kostką.
-    // Wykonywany także po nieudanym pchnięciu, bo ruch mógł się przerwać przy samej kostce.
-    if(!arm_controller_.pushCubeWithPilz(arm_name, -hand_offset.normalized() * retreat_distance))
+    // Odjazd przed powrotem kostek i stołu do sceny: inaczej kolejny plan startowałby w kolizji z dotykaną
+    // kostką albo z marginesem stołu. Wykonywany także po nieudanym pchnięciu, bo ruch mógł się przerwać
+    // przy samej kostce.
+    const tf2::Vector3 retreat = -hand_offset.normalized() * retreat_distance + tf2::Vector3{0.0, 0.0, retreat_lift};
+    if(!arm_controller_.pushCubeWithPilz(arm_name, retreat))
     {
         RCLCPP_WARN(node_->get_logger(), "Nie udało się odsunąć dłoni ramienia %s od kostek.", arm_name.c_str());
+    }
+
+    if(table_pose_)
+    {
+        collision_manager_.addTable("table", *table_pose_, table_size_);
     }
 
     if(success)

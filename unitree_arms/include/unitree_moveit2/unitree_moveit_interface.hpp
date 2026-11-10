@@ -55,15 +55,18 @@ public:
 
     // Pcha jednym ruchem liniowym (Pilz LIN) wszystkie kostki z cube_names (jedną lub dwie sąsiednie):
     // dłoń jedzie o hand_offset (w ramce pelvis), a po udanym ruchu kostki w scenie przesuwają się o
-    // cube_offset. Potem dłoń odsuwa się o retreat_distance. Kostki z cube_names i ignored_cubes znikają
-    // na ten czas ze sceny kolizji, a reszta sceny, w tym stół, dalej obowiązuje.
+    // cube_offset. Potem dłoń odsuwa się o retreat_distance wstecz i o retreat_lift w górę. Kostki z
+    // cube_names i ignored_cubes oraz stół znikają na ten czas ze sceny kolizji: oba ruchy są proste i
+    // nie zbliżają dłoni do stołu, a na prawdziwym robocie ramię opada i jego zmierzony stan bywa już
+    // w marginesie stołu, z którego MoveIt nie zaplanuje żadnego ruchu.
     // Zwraca false, gdy nie udało się wykonać pchnięcia.
     bool moveWithCubes(const std::vector<std::string>& cube_names,
                        const std::string& arm_name,
                        const tf2::Vector3& hand_offset,
                        const tf2::Vector3& cube_offset,
                        double retreat_distance,
-                       const std::vector<std::string>& ignored_cubes = {});
+                       const std::vector<std::string>& ignored_cubes = {},
+                       double retreat_lift = 0.0);
 
     // Obraca talię (yaw w radianach, ruch trwa duration sekund). Ramiona powinny stać w safe_pose:
     // ten ruch nie jest planowany przez MoveIt.
@@ -88,4 +91,8 @@ private:
     std::unordered_map<std::string, geometry_msgs::msg::PoseStamped> cubes_pos_;
     std::unordered_map<std::string, double> cube_sizes_;
     std::unordered_map<std::string, std::optional<std_msgs::msg::ColorRGBA>> cube_colors_;
+
+    // Stół z setTable, żeby wrócił do sceny po pchnięciu.
+    std::optional<geometry_msgs::msg::PoseStamped> table_pose_;
+    tf2::Vector3 table_size_;
 };
