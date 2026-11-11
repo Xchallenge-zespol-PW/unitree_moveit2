@@ -1,116 +1,98 @@
-#include <memory>
-#include <string>
-#include <vector>
+#include "obstacle_remover_node.hpp"
 #include <cmath>
 
-#include "rclcpp/rclcpp.hpp"
-#include "sensor_msgs/msg/point_cloud2.hpp"
-#include "geometry_msgs/msg/point_stamped.hpp"
-
-// PCL headers
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
-#include <pcl_conversions/pcl_conversions.h>
-
-struct BallPosition
+namespace xchallenge::ball_knocking
 {
-  double x = 0.0;
-  double y = 0.0;
-  double z = 0.0;
-  double radius = 0.15;
-  bool active = false;
-};
 
-class BallRemoverNode : public rclcpp::Node
+// Definicja czystej funkcji filtrującej
+pcl::PointCloud<pcl::PointXYZ> filterBallsFromCloud(
+    const pcl::PointCloud<pcl::PointXYZ>& cloud_in,
+    const std::vector<Ball>& balls,
+    double ball_radius)
 {
-public:
-  BallRemoverNode() : Node("ball_remover_node")
-  {
-    rclcpp::SensorDataQoS qos;
-
-    // Subskrypcja chmury punktów (np. po Rotatorze)
-    cloud_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
-      "scan_out", qos,
-      std::bind(&BallRemoverNode::cloudCallback, this, std::placeholders::_1));
-
-    // Subskrypcja pozycji piłki z Logic Node 2
-    ball_sub_ = this->create_subscription<geometry_msgs::msg::PointStamped>(
-      "/logic/ball_position", 10,
-      std::bind(&BallRemoverNode::ballCallback, this, std::placeholders::_1));
-
-    // Publikacja oczyszczonej chmury do MoveIt / Octomapy
-    cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("cloud_filtered", qos);
-
-    RCLCPP_INFO(this->get_logger(), "BallRemoverNode (bez mutexa) został uruchomiony.");
-  }
-
-private:
-  void ballCallback(const geometry_msgs::msg::PointStamped::SharedPtr msg)
-  {
-    // Proste przypisanie bez blokowania
-    current_ball_.x = msg->point.x;
-    current_ball_.y = msg->point.y;
-    current_ball_.z = msg->point.z;
-    current_ball_.active = true;
-  }
-
-  void cloudCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
-  {
-    pcl::PointCloud<pcl::PointXYZ> cloud_in;
-    pcl::fromROSMsg(*msg, cloud_in);
-
     pcl::PointCloud<pcl::PointXYZ> cloud_out;
     cloud_out.header = cloud_in.header;
+    
+    double radius_sq = ball_radius * ball_radius;
 
-    // Jeśli Logic Node nie podał jeszcze pozycji, przepuszczamy chmurę bez zmian
-    if (!current_ball_.active)
-    {
-      cloud_pub_->publish(*msg);
-      return;
-    }
-
-    double radius_sq = current_ball_.radius * current_ball_.radius;
-
-    // Filtrowanie punktów
     for (const auto& point : cloud_in.points)
     {
-      if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
-      {
-        continue;
-      }
+        // Pomijamy niepoprawne punkty (NaN)
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
+        {
+            continue;
+        }
 
-      double dist_sq = std::pow(point.x - current_ball_.x, 2) +
-                       std::pow(point.y - current_ball_.y, 2) +
-                       std::pow(point.z - current_ball_.z, 2);
+        bool remove_point = false;
 
-      // Jeśli punkt poza kulą piłki – zostaje w chmurze
-      if (dist_sq > radius_sq)
-      {
-        cloud_out.points.push_back(point);
-      }
+        // Sprawdzamy punkt względem każdej wykrytej piłki z tablicy
+        for (const auto& ball : balls)
+        {
+            if (ball.state == BallState::kDetected)
+            {
+                // W tf2::Vector3 współrzędne pobiera się metodami x(), y(), z()
+                double bx = ball.start_position.x();
+                double by = ball.start_position.y();
+                double bz = ball.start_position.z();
+
+                // Kwadrat odległości (szybciej niż pierwiastkowanie)
+                double dist_sq = std::pow(point.x - bx, 2) +
+                                 std::pow(point.y - by, 2) +
+                                 std::pow(point.z - bz, 2);
+
+                if (dist_sq <= radius_sq)
+                {
+                    remove_point = true;
+                    break; // Punkt trafia w obszar piłki, przerywamy pętlę dla tego punktu
+                }
+            }
+        }
+
+        // Jeśli punkt nie koliduje z żadną piłką, zachowujemy go
+        if (!remove_point)
+        {
+            cloud_out.points.push_back(point);
+        }
     }
 
     cloud_out.width = cloud_out.points.size();
     cloud_out.height = 1;
     cloud_out.is_dense = true;
 
+    return cloud_out;
+}
+
+// Implementacja metod klasy węzła ROS 2
+ObstacleRemoverNode::ObstacleRemoverNode(const std::vector<Ball>& balls_reference)
+    : Node("obstacle_remover_node"),
+      balls_ref_(balls_reference)
+{
+    rclcpp::SensorDataQoS qos;
+
+    // Subskrypcja chmury punktów (np. po Rotatorze, temat /scan_out)
+    cloud_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
+        "scan_out", qos,
+        std::bind(&ObstacleRemoverNode::cloudCallback, this, std::placeholders::_1));
+
+    // Publikacja oczyszczonej chmury (dla MoveIt / Octomapy)
+    cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("cloud_filtered", qos);
+
+    RCLCPP_INFO(this->get_logger(), "ObstacleRemoverNode został pomyślnie uruchomiony.");
+}
+
+void ObstacleRemoverNode::cloudCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+{
+    // 1. Konwersja ROS -> PCL
+    pcl::PointCloud<pcl::PointXYZ> cloud_in;
+    pcl::fromROSMsg(*msg, cloud_in);
+
+    // 2. Wywołanie czystej funkcji filtrującej z przekazaną tablicą piłek (promień 2.5 cm)
+    pcl::PointCloud<pcl::PointXYZ> cloud_out = filterBallsFromCloud(cloud_in, balls_ref_, 0.025);
+
+    // 3. Konwersja PCL -> ROS i publikacja
     sensor_msgs::msg::PointCloud2 output_msg;
     pcl::toROSMsg(cloud_out, output_msg);
     cloud_pub_->publish(output_msg);
-  }
-
-  rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr cloud_sub_;
-  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr ball_sub_;
-  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr cloud_pub_;
-
-  BallPosition current_ball_;
-};
-
-int main(int argc, char* argv[])
-{
-  rclcpp::init(argc, argv);
-  auto node = std::make_shared<BallRemoverNode>();
-  rclcpp::spin(node);
-  rclcpp::shutdown();
-  return 0;
 }
+
+}  // namespace xchallenge::ball_knocking
