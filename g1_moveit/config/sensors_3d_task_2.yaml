@@ -1,0 +1,28 @@
+# OctoMap of task 2, loaded by move_group(_real).launch.py with octomap:=true: MoveIt sees the racks
+# and the shelves through the MID-360 lidar in the head. The cloud comes from obstacle_remover_node
+# (unitree_pointcloud_filter, started by the same launch): it cuts out the balls the logic node of
+# task 2 points at, the ones the hand has to touch. Task 1 keeps sensors_3d.yaml without sensors,
+# since the cubes and the table are boxes in the scene there. The PointCloudOctomapUpdater plugin
+# comes from moveit_ros_perception.
+sensors:
+  - lidar
+
+lidar:
+  sensor_plugin: occupancy_map_monitor/PointCloudOctomapUpdater
+  point_cloud_topic: /cloud_filtered
+  max_range: 2.0
+  point_subsample: 1
+  # MoveIt drops the robot's own links from the cloud, inflated by this much.
+  padding_offset: 0.03
+  padding_scale: 1.0
+  # Every lidar cloud (10 Hz): its scan pattern does not repeat, so the racks fill in only over several
+  # clouds. obstacle_remover_node can limit the rate itself (publish_rate); a limit here as well would
+  # drop every cloud that comes a little early.
+  max_update_rate: 0.0
+  filtered_cloud_topic: /move_group/octomap_filtered_cloud
+
+# The fixed virtual joint of the SRDF puts MoveIt's planning frame odom on pelvis, so the octomap is
+# kept in pelvis as well: in the real odom it would shift by every step the robot takes. After a walk
+# it is out of date, and the logic node clears it (/clear_octomap) at each work position.
+octomap_frame: pelvis
+octomap_resolution: 0.025
