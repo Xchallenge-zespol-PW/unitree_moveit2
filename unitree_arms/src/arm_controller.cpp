@@ -73,8 +73,12 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
      const geometry_msgs::msg::PoseStamped& target_pose,
      tf2::Vector3 offset,
      double position_tolerance,
+<<<<<<< Updated upstream
      double orientation_tolerance,
      double planning_time)
+=======
+     double orientation_tolerance)
+>>>>>>> Stashed changes
 {
     using moveit::planning_interface::MoveGroupInterface;
     
@@ -92,6 +96,7 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
     // Ustawiane przy każdym ruchu, bo pushCubeWithPilz zostawia w move_group własne tolerancje
     move_group.setGoalPositionTolerance(position_tolerance);
     move_group.setGoalOrientationTolerance(orientation_tolerance);
+<<<<<<< Updated upstream
     move_group.setPlanningTime(planning_time);
 
     MoveGroupInterface::Plan plan_active;
@@ -106,6 +111,8 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
         RCLCPP_INFO(logger_, "Dojazd ramienia %s: Pilz PTP", active_arm_name.c_str());
         return executePlan(move_group, plan_active);
     }
+=======
+>>>>>>> Stashed changes
 
     move_group.setPlanningPipelineId("ompl");
     move_group.setPlannerId("RRTConnect");
@@ -119,7 +126,11 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
         return false;
     }
 
+<<<<<<< Updated upstream
     return executePlan(move_group, plan_active);
+=======
+    return move_group.execute(plan_active) == moveit::core::MoveItErrorCode::SUCCESS;
+>>>>>>> Stashed changes
 }
 
 bool ArmController::pushCubeWithPilz(
@@ -180,6 +191,7 @@ bool ArmController::pushCubeWithPilz(
         return false;
     }
 
+<<<<<<< Updated upstream
     MoveGroupInterface::Plan cartesian;
     cartesian.trajectory_ = trajectory;
     return executePlan(move_group, cartesian);
@@ -239,6 +251,9 @@ bool ArmController::moveArmToNamedPose(const std::string& arm_name, const std::s
         return false;
     }
     return executePlan(move_group, plan);
+=======
+    return move_group.execute(plan_active) == moveit::core::MoveItErrorCode::SUCCESS;
+>>>>>>> Stashed changes
 }
 
 bool ArmController::moveToPose(const std::string& pose_name)
@@ -259,7 +274,11 @@ bool ArmController::moveToPose(const std::string& pose_name)
 
     if (success) {
         //jak nie działa to można async_execute(my_plan)
+<<<<<<< Updated upstream
         if (!executePlan(both_arms_, my_plan)) {
+=======
+        if (both_arms_.execute(my_plan) != moveit::core::MoveItErrorCode::SUCCESS) {
+>>>>>>> Stashed changes
             RCLCPP_ERROR(node_->get_logger(), "Nie udało się wykonać ruchu do stałej pozycji.");
             return false;
         }

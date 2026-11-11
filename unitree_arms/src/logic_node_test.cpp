@@ -25,11 +25,23 @@ int main(int argc, char **argv)
             RCLCPP_ERROR(node->get_logger(), "Test: Nie udało się dojechać do %s, pomijam pchanie.", cube_name.c_str());
             return false;
         }
+<<<<<<< Updated upstream
+=======
 
         RCLCPP_INFO(node->get_logger(), "Test: Pchanie %s za pomocą Pilza...", cube_name.c_str());
         return robot_interface.moveWithCube(cube_name, arm_name);
     };
 
+    robot_interface.init();
+    rclcpp::sleep_for(std::chrono::seconds(5));
+    bool success = robot_interface.moveToStart();
+>>>>>>> Stashed changes
+
+        RCLCPP_INFO(node->get_logger(), "Test: Pchanie %s za pomocą Pilza...", cube_name.c_str());
+        return robot_interface.moveWithCube(cube_name, arm_name);
+    };
+
+<<<<<<< Updated upstream
     bool success = robot_interface.handsUpPose();
 
     if (success) {
@@ -48,6 +60,13 @@ int main(int argc, char **argv)
         pushCube("cube_1", "left_arm") &&
         robot_interface.moveToStart() &&
         pushCube("cube_2", "left_arm") &&
+=======
+    // Po pierwszym błędzie robot nie wykonuje już kolejnych ruchów.
+    success = success &&
+        pushCube("cube_1", "left_arm") &&
+        robot_interface.moveToStart() &&
+        pushCube("cube_2", "right_arm") &&
+>>>>>>> Stashed changes
         robot_interface.moveToStart();
 
     if (success) {

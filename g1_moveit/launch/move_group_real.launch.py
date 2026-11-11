@@ -15,6 +15,7 @@ def build_moveit_config(octomap=False):
             robot_name="g1_29dof",
             package_name="g1_moveit",
         )
+<<<<<<< Updated upstream
         .robot_description(file_path=str(pkg_share / "config" / "g1_29dof.urdf.xacro"))
         .robot_description_semantic(file_path=str(pkg_share / "config" / "g1_29dof.srdf"))
         .robot_description_kinematics(file_path=str(pkg_share / "config" / "kinematics.yaml"))
@@ -25,6 +26,16 @@ def build_moveit_config(octomap=False):
         # Task 2: OctoMap from the cloud without the balls (sensors_3d_task_2.yaml). Without it the
         # builder loads sensors_3d.yaml, which has no sensors.
         .sensors_3d(file_path="config/sensors_3d_task_2.yaml" if octomap else None)
+=======
+        .robot_description(file_path=str(pkg_share / "config" / "g1_29dof.urdf.xacro")) # lub odpowiednik URDF
+        .robot_description_semantic(file_path="config/g1_29dof.srdf")
+        .robot_description_kinematics(file_path="config/kinematics.yaml")
+        .joint_limits(file_path="config/joint_limits.yaml")
+        .trajectory_execution(file_path="config/moveit_controllers.yaml")
+        .pilz_cartesian_limits(file_path="config/pilz_cartesian_limits.yaml")
+        # Pilz jest potrzebny do pchania kostek (ArmController::pushCubeWithPilz)
+        .planning_pipelines(pipelines=["ompl", "chomp", "pilz_industrial_motion_planner"])
+>>>>>>> Stashed changes
         .planning_scene_monitor(
             publish_robot_description=True,
             publish_robot_description_semantic=True,
