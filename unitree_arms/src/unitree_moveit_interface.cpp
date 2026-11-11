@@ -16,11 +16,7 @@ constexpr double kHandBackOffset = 0.008;
 constexpr double kAttackClearance = 0.03;  // Szczelina między dłonią a kostką przed pchnięciem
 constexpr double kHandTipOverlap = 0.01;   // Palce sięgają tyle za środek kostki, ale nie do następnej
 constexpr double kWristAboveCube = 0.04;   // Trzyma spód dłoni nad blatem
-<<<<<<< Updated upstream
 constexpr double kPushDistance = 0.05;     // Droga kostki: dłuższa nie mieści się w zasięgu ramienia przy cube_2
-=======
-constexpr double kPushDistance = 0.10;     // Droga kostki
->>>>>>> Stashed changes
 constexpr double kRetreatDistance = 0.05;  // Odjazd dłoni od kostki po pchnięciu
 
 // Lewe ramię pcha kostkę w +y, a prawe w -y (grzbietem dłoni, na zewnątrz), bo tak mają największy zasięg.
@@ -132,7 +128,6 @@ bool UnitreeMoveitInterface::moveWithCube(const std::string& cube_name, const st
     tf2::Quaternion cube_orientation;
     tf2::fromMsg(cubes_pos_[cube_name].pose.orientation, cube_orientation);
     const tf2::Vector3 direction = tf2::quatRotate(cube_orientation, tf2::Vector3{0.0, pushSide(arm_name), 0.0});
-<<<<<<< Updated upstream
 
     // Dłoń ma dotknąć kostki, a MoveIt odrzuca każdy plan przechodzący przez obiekt kolizyjny.
     collision_manager_.removeObject(cube_name);
@@ -275,39 +270,7 @@ bool UnitreeMoveitInterface::moveWithCubes(
     for(const auto& cube_name : released_cubes)
     {
         collision_manager_.addCube(cube_name, cubes_pos_[cube_name], cube_sizes_[cube_name], cube_colors_[cube_name]);
-=======
-
-    // Dłoń ma dotknąć kostki, a MoveIt odrzuca każdy plan przechodzący przez obiekt kolizyjny.
-    collision_manager_.removeObject(cube_name);
-
-    const bool success = arm_controller_.pushCubeWithPilz(arm_name, direction * (kAttackClearance + kPushDistance));
-
-    // Odjazd przed powrotem kostki do sceny: inaczej kolejny plan startowałby w kolizji z dotykaną kostką.
-    // Wykonywany także po nieudanym pchnięciu, bo ruch mógł się przerwać przy samej kostce.
-    if(!arm_controller_.pushCubeWithPilz(arm_name, -direction * kRetreatDistance))
-    {
-        RCLCPP_WARN(node_->get_logger(), "Nie udało się odsunąć dłoni ramienia %s od kostki.", arm_name.c_str());
->>>>>>> Stashed changes
     }
-
-    const geometry_msgs::msg::PoseStamped start_pose = cubes_pos_[cube_name];
-    geometry_msgs::msg::PoseStamped new_pose = getTransformByName(cube_name).value_or(start_pose);
-
-    const tf2::Vector3 start_position{start_pose.pose.position.x, start_pose.pose.position.y, start_pose.pose.position.z};
-    const tf2::Vector3 new_position{new_pose.pose.position.x, new_pose.pose.position.y, new_pose.pose.position.z};
-
-    // TF może nie pokazywać ruchu (statyczny mock, opóźniona percepcja). Stara pozycja wypadłaby wtedy
-    // w miejscu, przez które przejechała dłoń, i kolejny plan startowałby w kolizji.
-    if(success && new_position.distance(start_position) < kCubeSize / 2.0)
-    {
-        const tf2::Vector3 expected_position = start_position + direction * kPushDistance;
-        new_pose.pose.position.x = expected_position.x();
-        new_pose.pose.position.y = expected_position.y();
-        new_pose.pose.position.z = expected_position.z();
-    }
-
-    cubes_pos_[cube_name] = new_pose;
-    collision_manager_.addCube(cube_name, new_pose, kCubeSize);
 
     return success;
 }
@@ -483,7 +446,6 @@ void UnitreeMoveitInterface::setAllowedCollisions(const moveit_msgs::msg::Allowe
 bool UnitreeMoveitInterface::handsUpPose()
 {
     return arm_controller_.moveToPose("exercise_1_start");
-<<<<<<< Updated upstream
 }
 
 bool UnitreeMoveitInterface::moveToNamedPose(const std::string& pose_name)
@@ -494,6 +456,4 @@ bool UnitreeMoveitInterface::moveToNamedPose(const std::string& pose_name)
 bool UnitreeMoveitInterface::raiseArmsToStart()
 {
     return arm_controller_.moveThroughPoses({"exercise_1_side", "exercise_1_side_up", "exercise_1_start"});
-=======
->>>>>>> Stashed changes
 }

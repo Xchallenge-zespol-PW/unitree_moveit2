@@ -25,12 +25,8 @@ public:
                     const geometry_msgs::msg::PoseStamped& target_pose,
                     tf2::Vector3 offset,
                     double position_tolerance = 0.06,
-<<<<<<< Updated upstream
                     double orientation_tolerance = 0.1,
                     double planning_time = 5.0);
-=======
-                    double orientation_tolerance = 0.1);
->>>>>>> Stashed changes
 
     bool pushCubeWithPilz(const std::string& active_arm_name,
                     tf2::Vector3 push_offset);
