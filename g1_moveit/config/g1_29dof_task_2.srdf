@@ -97,6 +97,27 @@
         <joint name="right_wrist_yaw_joint" value="-0.0002" />
     </group_state>
 
+    <!-- Exercise 2: the arms hang beside the thighs between the pushes and before the walk. Nothing
+         stands in front of the pelvis (towards the rack) or in the head camera's view, and the task 2
+         adapters keep about 6 cm from the thighs. Set from unitree_g1_task_2.urdf, not measured on the
+         robot, and close to how locomotion holds the arms. -->
+    <group_state name="exercise_2_rest" group="both_arms">
+        <joint name="left_elbow_joint" value="1.2" />
+        <joint name="left_shoulder_pitch_joint" value="0.2" />
+        <joint name="left_shoulder_roll_joint" value="0.25" />
+        <joint name="left_shoulder_yaw_joint" value="0" />
+        <joint name="left_wrist_pitch_joint" value="0" />
+        <joint name="left_wrist_roll_joint" value="0" />
+        <joint name="left_wrist_yaw_joint" value="0" />
+        <joint name="right_elbow_joint" value="1.2" />
+        <joint name="right_shoulder_pitch_joint" value="0.2" />
+        <joint name="right_shoulder_roll_joint" value="-0.25" />
+        <joint name="right_shoulder_yaw_joint" value="0" />
+        <joint name="right_wrist_pitch_joint" value="0" />
+        <joint name="right_wrist_roll_joint" value="0" />
+        <joint name="right_wrist_yaw_joint" value="0" />
+    </group_state>
+
     <!--END EFFECTOR: Purpose: Represent information about an end effector.-->
     <end_effector name="left_hand" parent_link="left_wrist_yaw_link" group="left_hand" parent_group="left_arm"/>
     <end_effector name="right_hand" parent_link="right_wrist_yaw_link" group="right_hand" parent_group="right_arm"/>

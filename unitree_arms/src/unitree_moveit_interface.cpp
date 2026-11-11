@@ -296,6 +296,11 @@ bool UnitreeMoveitInterface::handsUpPose()
     return arm_controller_.moveToPose("exercise_1_start");
 }
 
+bool UnitreeMoveitInterface::moveToNamedPose(const std::string& pose_name)
+{
+    return arm_controller_.moveToPose(pose_name);
+}
+
 bool UnitreeMoveitInterface::raiseArmsToStart()
 {
     return arm_controller_.moveThroughPoses({"exercise_1_side", "exercise_1_side_up", "exercise_1_start"});

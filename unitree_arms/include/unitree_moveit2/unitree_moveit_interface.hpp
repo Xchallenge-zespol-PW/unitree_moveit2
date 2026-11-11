@@ -24,6 +24,9 @@ public:
     bool moveToStart();
     bool handsUpPose();
 
+    // Obie ręce do pozy z SRDF (group_state grupy both_arms), np. exercise_2_rest.
+    bool moveToNamedPose(const std::string& pose_name);
+
     // Podnosi opuszczone ręce do exercise_1_start bokiem, nie przodem, gdzie stoi stół: wyprostowane
     // na bok (exercise_1_side), obrót wokół własnej osi (exercise_1_side_up), potem w górę.
     // Ruchy Pilz PTP, bez losowania drogi, więc nie wymagają stołu w scenie kolizji.
