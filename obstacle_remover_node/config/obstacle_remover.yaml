@@ -1,0 +1,27 @@
+# Parametry obstacle_remover_node (opis w include/obstacle_remover_node/obstacle_remover_node.hpp).
+# enabled, mask_frames i live_frames ustawia w trakcie zadania Logic Node zadania 2.
+obstacle_remover_node:
+  ros__parameters:
+    # Chmura lidaru MID-360 w głowie robota (ta sama, z której Nav2 robi /scan). Jej ramka musi być
+    # w drzewie TF robota.
+    input_topic: /utlidar/cloud_livox_mid360
+    # Czyta go sensors_3d_task_2.yaml w g1_moveit.
+    output_topic: /cloud_filtered
+
+    # Bez Logic Node chmura przechodzi bez wycinania, np. do sprawdzenia OctoMapy w RViz.
+    enabled: true
+
+    # Regulamin 3.3.2: piłka o średnicy 6 cm. Zapas na błąd pozycji z wizji i kalibracji kamery.
+    ball_radius: 0.03
+    mask_margin: 0.02
+
+    # Żywa ramka ball_<n> starsza od chmury o więcej to piłka, której wizja już nie widzi.
+    live_frame_timeout: 0.5
+
+    # Każda chmura (lidar: 10 Hz). Wzór skanowania MID-360 się nie powtarza, więc regał pokrywa się
+    # dopiero po kilku chmurach. sensors_3d_task_2.yaml nie ogranicza częstotliwości (max_update_rate 0).
+    publish_rate: 0.0
+
+    # Bez przerzedzania: chmura lidaru jest rzadka, a punkty z całej hali przepełniałyby indeksy PCL
+    # przy oczku rzędu 1 cm.
+    voxel_leaf: 0.0
