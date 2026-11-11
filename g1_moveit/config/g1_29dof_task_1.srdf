@@ -231,4 +231,31 @@
     <disable_collisions link1="right_shoulder_pitch_link" link2="torso_link" reason="Adjacent"/>
     <disable_collisions link1="right_shoulder_roll_link" link2="right_shoulder_yaw_link" reason="Adjacent"/>
     <disable_collisions link1="right_shoulder_yaw_link" link2="right_wrist_pitch_link" reason="Never"/>
+    <!-- Arms hanging at the sides: the forearm, wrist and adapter meshes overlap the hip and thigh
+         meshes in the real start pose, so Pilz rejected the move to exercise_1_side right from the
+         start state. The arms of exercise 1 go up sideways, away from the legs. -->
+    <disable_collisions link1="left_elbow_link" link2="left_hip_pitch_link" reason="User"/>
+    <disable_collisions link1="left_elbow_link" link2="left_hip_roll_link" reason="User"/>
+    <disable_collisions link1="left_elbow_link" link2="left_hip_yaw_link" reason="User"/>
+    <disable_collisions link1="left_elbow_link" link2="left_knee_link" reason="User"/>
+    <disable_collisions link1="left_wrist_pitch_link" link2="left_hip_pitch_link" reason="User"/>
+    <disable_collisions link1="left_wrist_pitch_link" link2="left_hip_roll_link" reason="User"/>
+    <disable_collisions link1="left_wrist_pitch_link" link2="left_hip_yaw_link" reason="User"/>
+    <disable_collisions link1="left_wrist_pitch_link" link2="left_knee_link" reason="User"/>
+    <disable_collisions link1="left_adapter_link" link2="left_hip_pitch_link" reason="User"/>
+    <disable_collisions link1="left_adapter_link" link2="left_hip_roll_link" reason="User"/>
+    <disable_collisions link1="left_adapter_link" link2="left_hip_yaw_link" reason="User"/>
+    <disable_collisions link1="left_adapter_link" link2="left_knee_link" reason="User"/>
+    <disable_collisions link1="right_elbow_link" link2="right_hip_pitch_link" reason="User"/>
+    <disable_collisions link1="right_elbow_link" link2="right_hip_roll_link" reason="User"/>
+    <disable_collisions link1="right_elbow_link" link2="right_hip_yaw_link" reason="User"/>
+    <disable_collisions link1="right_elbow_link" link2="right_knee_link" reason="User"/>
+    <disable_collisions link1="right_wrist_pitch_link" link2="right_hip_pitch_link" reason="User"/>
+    <disable_collisions link1="right_wrist_pitch_link" link2="right_hip_roll_link" reason="User"/>
+    <disable_collisions link1="right_wrist_pitch_link" link2="right_hip_yaw_link" reason="User"/>
+    <disable_collisions link1="right_wrist_pitch_link" link2="right_knee_link" reason="User"/>
+    <disable_collisions link1="right_adapter_link" link2="right_hip_pitch_link" reason="User"/>
+    <disable_collisions link1="right_adapter_link" link2="right_hip_roll_link" reason="User"/>
+    <disable_collisions link1="right_adapter_link" link2="right_hip_yaw_link" reason="User"/>
+    <disable_collisions link1="right_adapter_link" link2="right_knee_link" reason="User"/>
 </robot>

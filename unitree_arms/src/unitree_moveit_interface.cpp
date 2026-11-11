@@ -1,3 +1,7 @@
+#include <algorithm>
+#include <chrono>
+#include <functional>
+#include <moveit/collision_detection/collision_matrix.h>
 #include "unitree_moveit2/unitree_moveit_interface.hpp"
 
 namespace
@@ -288,7 +292,155 @@ void UnitreeMoveitInterface::stop()
 
 bool UnitreeMoveitInterface::moveToStart()
 {
-    return arm_controller_.moveToPose("safe_pose");
+    return moveWithLiftFallback([this]() { return arm_controller_.moveToPose("safe_pose"); },
+                                {"left_arm", "right_arm"}, "safe_pose");
+}
+
+bool UnitreeMoveitInterface::moveArmToStart(const std::string& arm_name)
+{
+    return moveWithLiftFallback([this, arm_name]() { return arm_controller_.moveArmToNamedPose(arm_name, "exercise_1_start"); },
+                                {arm_name}, "exercise_1_start");
+}
+
+bool UnitreeMoveitInterface::moveWithLiftFallback(const std::function<bool()>& move,
+                                                  const std::vector<std::string>& arm_names,
+                                                  const std::string& pose_name)
+{
+    if(move())
+    {
+        return true;
+    }
+
+    // Po pchnięciu opadające ramię zostaje czasem w marginesie stołu albo przy przesuniętej kostce:
+    // stan startowy jest wtedy w kolizji i żaden plan nie powstaje. Dłonie najpierw jadą prosto w górę,
+    // bez stołu i kostek w scenie (ruch pionowy ich nie zahacza), potem druga próba.
+    RCLCPP_WARN(node_->get_logger(), "Ruch do %s się nie udał: dłonie najpierw w górę o %.2f m.", pose_name.c_str(), kStartLift);
+
+    for(const auto& [cube_name, pose] : cubes_pos_)
+    {
+        collision_manager_.removeObject(cube_name);
+    }
+    if(table_pose_)
+    {
+        collision_manager_.removeObject("table");
+    }
+
+    const auto previous_matrix = allowArmTorsoContact(arm_names);
+
+    // Pełne uniesienie może wyjść poza zasięg albo poza limity przyspieszeń przegubów nadgarstka:
+    // wtedy krótsze. Ramię już uniesione zwykle nie da się podnieść i zostaje.
+    for(const std::string& arm_name : arm_names)
+    {
+        bool lifted = false;
+        for(const double lift : {kStartLift, 0.5 * kStartLift, 0.25 * kStartLift})
+        {
+            if(arm_controller_.pushCubeWithPilz(arm_name, tf2::Vector3{0.0, 0.0, lift}))
+            {
+                lifted = true;
+                break;
+            }
+        }
+        if(!lifted)
+        {
+            RCLCPP_WARN(node_->get_logger(), "Nie udało się unieść dłoni ramienia %s.", arm_name.c_str());
+        }
+    }
+
+    if(previous_matrix)
+    {
+        setAllowedCollisions(*previous_matrix);
+    }
+
+    for(const auto& [cube_name, pose] : cubes_pos_)
+    {
+        collision_manager_.addCube(cube_name, pose, cube_sizes_[cube_name], cube_colors_[cube_name]);
+    }
+
+    // Opadająca dłoń leży czasem w marginesie stołu nawet po uniesieniu: na czas drugiej próby blat
+    // w scenie jest niżej o kReturnTableDrop (margines plus zapas), a potem wraca na swoje miejsce.
+    if(table_pose_)
+    {
+        geometry_msgs::msg::PoseStamped lowered = *table_pose_;
+        tf2::Vector3 lowered_size = table_size_;
+        const double drop = std::min(kReturnTableDrop, 0.5 * table_size_.z());
+        lowered_size.setZ(table_size_.z() - drop);
+        lowered.pose.position.z -= 0.5 * drop;
+        collision_manager_.addTable("table", lowered, lowered_size);
+    }
+
+    const bool success = move();
+
+    if(table_pose_)
+    {
+        collision_manager_.addTable("table", *table_pose_, table_size_);
+    }
+    return success;
+}
+
+std::optional<moveit_msgs::msg::AllowedCollisionMatrix> UnitreeMoveitInterface::allowArmTorsoContact(
+    const std::vector<std::string>& arm_names)
+{
+    using namespace std::chrono_literals;
+
+    if(!get_scene_client_)
+    {
+        get_scene_client_ = node_->create_client<moveit_msgs::srv::GetPlanningScene>("/get_planning_scene");
+        apply_scene_client_ = node_->create_client<moveit_msgs::srv::ApplyPlanningScene>("/apply_planning_scene");
+    }
+    if(!get_scene_client_->wait_for_service(1s) || !apply_scene_client_->wait_for_service(1s))
+    {
+        RCLCPP_WARN(node_->get_logger(), "Brak usług sceny move_group: kontakt z tułowiem zostaje zabroniony.");
+        return std::nullopt;
+    }
+
+    auto request = std::make_shared<moveit_msgs::srv::GetPlanningScene::Request>();
+    request->components.components = moveit_msgs::msg::PlanningSceneComponents::ALLOWED_COLLISION_MATRIX;
+    auto future = get_scene_client_->async_send_request(request);
+    if(future.wait_for(2s) != std::future_status::ready)
+    {
+        RCLCPP_WARN(node_->get_logger(), "move_group nie oddał macierzy kolizji: kontakt z tułowiem zostaje zabroniony.");
+        return std::nullopt;
+    }
+    const moveit_msgs::msg::AllowedCollisionMatrix previous = future.get()->scene.allowed_collision_matrix;
+
+    collision_detection::AllowedCollisionMatrix matrix(previous);
+    std::vector<std::string> names;
+    matrix.getAllEntryNames(names);
+    for(const std::string& arm_name : arm_names)
+    {
+        // left_arm -> ogniwa left_* ramienia: barki, łokieć, nadgarstek i adapter (dłoń).
+        const std::string side = arm_name.substr(0, arm_name.find('_') + 1);
+        for(const std::string& link : names)
+        {
+            const bool arm_link = link.rfind(side, 0) == 0 &&
+                (link.find("shoulder") != std::string::npos || link.find("elbow") != std::string::npos ||
+                 link.find("wrist") != std::string::npos || link.find("adapter") != std::string::npos ||
+                 link.find("hand") != std::string::npos);
+            if(arm_link)
+            {
+                matrix.setEntry(link, "torso_link", true);
+            }
+        }
+    }
+
+    moveit_msgs::msg::AllowedCollisionMatrix allowed;
+    matrix.getMessage(allowed);
+    setAllowedCollisions(allowed);
+    return previous;
+}
+
+void UnitreeMoveitInterface::setAllowedCollisions(const moveit_msgs::msg::AllowedCollisionMatrix& matrix)
+{
+    using namespace std::chrono_literals;
+
+    auto request = std::make_shared<moveit_msgs::srv::ApplyPlanningScene::Request>();
+    request->scene.is_diff = true;
+    request->scene.allowed_collision_matrix = matrix;
+    auto future = apply_scene_client_->async_send_request(request);
+    if(future.wait_for(2s) != std::future_status::ready || !future.get()->success)
+    {
+        RCLCPP_WARN(node_->get_logger(), "Nie udało się zmienić macierzy kolizji w move_group.");
+    }
 }
 
 bool UnitreeMoveitInterface::handsUpPose()

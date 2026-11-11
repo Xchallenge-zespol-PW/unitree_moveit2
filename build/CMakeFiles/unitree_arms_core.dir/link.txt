@@ -1,0 +1,2 @@
+/usr/bin/ar qc libunitree_arms_core.a CMakeFiles/unitree_arms_core.dir/src/arm_controller.cpp.o CMakeFiles/unitree_arms_core.dir/src/collision_manager.cpp.o CMakeFiles/unitree_arms_core.dir/src/unitree_moveit_interface.cpp.o
+/usr/bin/ranlib libunitree_arms_core.a

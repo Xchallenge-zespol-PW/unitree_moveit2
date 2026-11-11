@@ -33,6 +33,10 @@ public:
 
     bool moveToPose(const std::string& pose_name);
 
+    // Tylko jedno ramię do jego połowy pozy pose_name z SRDF (pozy są zdefiniowane dla both_arms);
+    // drugie ramię stoi. Najpierw Pilz PTP (prosto w przestrzeni przegubów), RRTConnect jako zapas.
+    bool moveArmToNamedPose(const std::string& arm_name, const std::string& pose_name);
+
     // Przejeżdża obiema rękami przez kolejne pozy z SRDF, każdą ruchem Pilz PTP: prosto w przestrzeni
     // przegubów, więc droga dłoni jest z góry znana, a nie losowa jak w RRT. Zaczyna od pozy za
     // ostatnią, w której ręce już stoją (każdy przegub bliżej niż tolerance [rad]).

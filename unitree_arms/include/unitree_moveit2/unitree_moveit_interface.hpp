@@ -1,10 +1,15 @@
 #pragma once
 
+#include <functional>
+
 #include <string>
 #include <unordered_map>
 #include <optional>
 #include <vector>
 #include <rclcpp/rclcpp.hpp>
+#include <moveit_msgs/msg/allowed_collision_matrix.hpp>
+#include <moveit_msgs/srv/apply_planning_scene.hpp>
+#include <moveit_msgs/srv/get_planning_scene.hpp>
 
 #include "unitree_moveit2/collision_manager.hpp"
 #include "unitree_moveit2/arm_controller.hpp"
@@ -22,6 +27,10 @@ public:
     bool moveToCube(const std::string& cube_name, const std::string& arm_name);
     bool moveWithCube(const std::string& cube_name, const std::string& arm_name);
     bool moveToStart();
+
+    // Tylko to ramię do jego połowy exercise_1_start (uniesione, poza widokiem kamery); drugie stoi.
+    // Pozycja, z której robot ogląda stół, więc tu robiona jest migawka kostek.
+    bool moveArmToStart(const std::string& arm_name);
     bool handsUpPose();
 
     // Obie ręce do pozy z SRDF (group_state grupy both_arms), np. exercise_2_rest.
@@ -97,5 +106,24 @@ private:
 
     // Stół z setTable, żeby wrócił do sceny po pchnięciu.
     std::optional<geometry_msgs::msg::PoseStamped> table_pose_;
+
+    // Pionowe uniesienie dłoni przed drugą próbą powrotu do safe_pose.
+    // Ruch move, a gdy się nie uda: arm_names w górę bez stołu i kostek w scenie, potem druga próba
+    // przy blacie obniżonym o kReturnTableDrop.
+    bool moveWithLiftFallback(const std::function<bool()>& move, const std::vector<std::string>& arm_names,
+                              const std::string& pose_name);
+
+    // Na czas uniesienia dopuszcza w scenie kolizje ogniw tych ramion z tułowiem: łokieć opiera się
+    // czasem o tułów po pchnięciu przed nim, a ze stanu w kolizji MoveIt nie zaplanuje żadnego ruchu.
+    // Zwraca poprzednią macierz do przywrócenia albo nic, gdy scena nie odpowiada.
+    std::optional<moveit_msgs::msg::AllowedCollisionMatrix> allowArmTorsoContact(const std::vector<std::string>& arm_names);
+    void setAllowedCollisions(const moveit_msgs::msg::AllowedCollisionMatrix& matrix);
+
+    rclcpp::Client<moveit_msgs::srv::GetPlanningScene>::SharedPtr get_scene_client_;
+    rclcpp::Client<moveit_msgs::srv::ApplyPlanningScene>::SharedPtr apply_scene_client_;
+
+    static constexpr double kStartLift = 0.08;
+    // O tyle niżej stoi blat w scenie przy drugiej próbie powrotu (margines stołu 1 cm plus zapas).
+    static constexpr double kReturnTableDrop = 0.02;
     tf2::Vector3 table_size_;
 };

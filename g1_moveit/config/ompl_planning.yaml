@@ -1,0 +1,13 @@
+# OMPL of g1_moveit: the default of moveit_configs_utils without FixStartStateCollision. That adapter
+# replaces a start state in collision by a random one nearby (on the G1 over 1 rad away) and the
+# executed plan then jumps there. A hand left in the table margin after a push makes the plan fail
+# instead, and unitree_moveit_interface lifts the hands before trying again.
+planning_plugin: ompl_interface/OMPLPlanner
+start_state_max_bounds_error: 0.1
+jiggle_fraction: 0.05
+request_adapters: >-
+    default_planner_request_adapters/AddTimeOptimalParameterization
+    default_planner_request_adapters/ResolveConstraintFrames
+    default_planner_request_adapters/FixWorkspaceBounds
+    default_planner_request_adapters/FixStartStateBounds
+    default_planner_request_adapters/FixStartStatePathConstraints

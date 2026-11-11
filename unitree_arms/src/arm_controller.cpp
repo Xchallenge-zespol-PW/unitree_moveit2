@@ -1,6 +1,10 @@
 #include "unitree_moveit2/arm_controller.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <map>
+
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -90,6 +94,19 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
     move_group.setGoalOrientationTolerance(orientation_tolerance);
     move_group.setPlanningTime(planning_time);
 
+    MoveGroupInterface::Plan plan_active;
+
+    // Najpierw Pilz PTP: prosta w przestrzeni stawów od aktualnej pozy, przewidywalna. RRTConnect losuje
+    // drogę w przestrzeni stawów i potrafi przeprowadzić ramię przez dzikie pozy, więc jest tylko zapasem,
+    // gdy PTP zahacza o stół albo kostki.
+    move_group.setPlanningPipelineId("pilz_industrial_motion_planner");
+    move_group.setPlannerId("PTP");
+    move_group.setStartStateToCurrentState();
+    if (move_group.plan(plan_active) == moveit::core::MoveItErrorCode::SUCCESS) {
+        RCLCPP_INFO(logger_, "Dojazd ramienia %s: Pilz PTP", active_arm_name.c_str());
+        return executePlan(move_group, plan_active);
+    }
+
     move_group.setPlanningPipelineId("ompl");
     move_group.setPlannerId("RRTConnect");
 
@@ -97,7 +114,6 @@ bool ArmController::moveSingleArmWithCollisionAvoidance(
                 move_group.getPlanningFrame().c_str(), 
                 target_pose.header.frame_id.c_str());
                 
-    MoveGroupInterface::Plan plan_active;
     if (move_group.plan(plan_active) != moveit::core::MoveItErrorCode::SUCCESS) {
         RCLCPP_ERROR(logger_, "Nie udało się zaplanować ruchu (RRTConnect) dla ramienia: %s", active_arm_name.c_str());
         return false;
@@ -145,12 +161,84 @@ bool ArmController::pushCubeWithPilz(
                 current_pose.pose.position.y);
     
     MoveGroupInterface::Plan plan_active;
-    if (move_group.plan(plan_active) != moveit::core::MoveItErrorCode::SUCCESS) {
-        RCLCPP_ERROR(node_->get_logger(), "Nie udało się zaplanować ruchu liniowego (Pilz LIN) dla ramienia: %s", active_arm_name.c_str());
+    if (move_group.plan(plan_active) == moveit::core::MoveItErrorCode::SUCCESS) {
+        return executePlan(move_group, plan_active);
+    }
+    RCLCPP_WARN(node_->get_logger(), "Nie udało się zaplanować ruchu liniowego (Pilz LIN) dla ramienia: %s: "
+                "próba ścieżką kartezjańską", active_arm_name.c_str());
+
+    // Pilz odrzuca całą prostą, gdy któryś przegub nadgarstka przekracza limit przyspieszenia albo IK
+    // gubi się w jednym punkcie. Ścieżka kartezjańska MoveIt idzie tą samą prostą, a czas dostaje
+    // z parametryzacji, która spowalnia ruch zamiast go odrzucać.
+    constexpr double kEefStep = 0.005;
+    constexpr double kMinFraction = 0.95;
+    moveit_msgs::msg::RobotTrajectory trajectory;
+    const double fraction = move_group.computeCartesianPath({final_pose.pose}, kEefStep, 0.0, trajectory, true);
+    if (fraction < kMinFraction) {
+        RCLCPP_ERROR(node_->get_logger(), "Ścieżka kartezjańska ramienia %s tylko w %.0f%%", active_arm_name.c_str(),
+                     100.0 * fraction);
         return false;
     }
 
-    return executePlan(move_group, plan_active);
+    MoveGroupInterface::Plan cartesian;
+    cartesian.trajectory_ = trajectory;
+    return executePlan(move_group, cartesian);
+}
+
+bool ArmController::moveArmToNamedPose(const std::string& arm_name, const std::string& pose_name)
+{
+    using moveit::planning_interface::MoveGroupInterface;
+
+    if (movegroups_.find(arm_name) == movegroups_.end()) {
+        RCLCPP_ERROR(node_->get_logger(), "Nieznana nazwa ramienia: %s", arm_name.c_str());
+        return false;
+    }
+    MoveGroupInterface& move_group = *movegroups_[arm_name];
+
+    const auto named = both_arms_.getNamedTargetValues(pose_name);
+    std::map<std::string, double> target;
+    for (const std::string& joint : move_group.getActiveJoints()) {
+        const auto value = named.find(joint);
+        if (value == named.end()) {
+            RCLCPP_ERROR(node_->get_logger(), "Poza %s nie ma przegubu %s", pose_name.c_str(), joint.c_str());
+            return false;
+        }
+        target[joint] = value->second;
+    }
+
+    // Ramię już w pozie: Pilz nie planuje ruchu o zerowej długości.
+    const auto state = move_group.getCurrentState(10.0);
+    if (state) {
+        double distance = 0.0;
+        for (const auto& [joint, value] : target) {
+            distance = std::max(distance, std::abs(state->getVariablePosition(joint) - value));
+        }
+        if (distance < 0.01) {
+            return true;
+        }
+    }
+
+    move_group.setStartStateToCurrentState();
+    move_group.setJointValueTarget(target);
+
+    MoveGroupInterface::Plan plan;
+    move_group.setPlanningPipelineId("pilz_industrial_motion_planner");
+    move_group.setPlannerId("PTP");
+    bool success = move_group.plan(plan) == moveit::core::MoveItErrorCode::SUCCESS;
+
+    // Końcowa walidacja ścieżki RRT czasem ją odrzuca, kolejne losowanie zwykle przechodzi.
+    move_group.setPlanningPipelineId("ompl");
+    move_group.setPlannerId("RRTConnect");
+    for (int attempt = 0; attempt < 3 && !success; ++attempt) {
+        success = move_group.plan(plan) == moveit::core::MoveItErrorCode::SUCCESS;
+    }
+
+    if (!success) {
+        RCLCPP_ERROR(node_->get_logger(), "Nie udało się zaplanować ruchu ramienia %s do pozy %s.", arm_name.c_str(),
+                     pose_name.c_str());
+        return false;
+    }
+    return executePlan(move_group, plan);
 }
 
 bool ArmController::moveToPose(const std::string& pose_name)
