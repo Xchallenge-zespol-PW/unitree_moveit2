@@ -462,46 +462,58 @@ ArmController::Reach ArmController::checkReach(const std::string& arm_name,
     }
 
     const auto goal = toPlanningFrame(state, attack);
-    const auto* group_model = state.getJointModelGroup(move_group.getName());
-    if (!goal || group_model == nullptr) {
+    if (!goal) {
         return reach;
     }
     Eigen::Isometry3d hover = *goal;
     hover.translation().z() += std::max(0.0, hover_height);
 
-    // Ziarno IK: ramię w pozie startowej, jak przy prawdziwym dojeździe.
+    // Te same planery co sam ruch, tylko bez wykonania: Pilz PTP do zawisu, Pilz LIN w dół i wzdłuż pchnięcia,
+    // ścieżka kartezjańska tam, gdzie LIN zawodzi. Własne rozwiązanie IK i ścieżka kartezjańska z dziesięciu
+    // punktów, którą względny próg skoku ucina po pierwszym, źle oceniały osiągalne zejścia (8-9%).
+    // Zwraca osiągnięty ułamek drogi i przestawia state na koniec ruchu.
+    const auto plan = [&](const Eigen::Isometry3d& target, const char* planner, bool avoid_collisions) {
+        move_group.setStartState(state);
+        geometry_msgs::msg::PoseStamped pose;
+        pose.header.frame_id = move_group.getPlanningFrame();
+        pose.pose = EigenToPose(target);
+        move_group.setPoseTarget(pose);
+        move_group.setGoalPositionTolerance(0.01);
+        move_group.setGoalOrientationTolerance(0.05);
+        move_group.setPlanningPipelineId("pilz_industrial_motion_planner");
+        move_group.setPlannerId(planner);
+
+        moveit::planning_interface::MoveGroupInterface::Plan result;
+        double fraction = 0.0;
+        if (move_group.plan(result) == moveit::core::MoveItErrorCode::SUCCESS) {
+            fraction = 1.0;
+        } else if (std::string(planner) == "LIN") {
+            fraction = move_group.computeCartesianPath({pose.pose}, kEefStep, kJumpThreshold, result.trajectory_,
+                                                       avoid_collisions);
+        }
+        const auto& points = result.trajectory_.joint_trajectory.points;
+        if (fraction > 0.0 && !points.empty()) {
+            state.setVariablePositions(result.trajectory_.joint_trajectory.joint_names, points.back().positions);
+            state.update();
+        }
+        return fraction;
+    };
+
+    // Gdzie PTP nie ma rozwiązania, dojazd planuje RRTConnect: wtedy wystarczy IK zawisu.
     constexpr double kIkTimeout = 0.1;
-    reach.hover = state.setFromIK(group_model, hover, move_group.getEndEffectorLink(), kIkTimeout);
+    const auto* group_model = state.getJointModelGroup(move_group.getName());
+    reach.hover = plan(hover, "PTP", true) > 0.0 ||
+        (group_model != nullptr && state.setFromIK(group_model, hover, move_group.getEndEffectorLink(), kIkTimeout));
     if (!reach.hover) {
         return reach;
     }
     state.update();
-
-    const auto after = [&](const moveit_msgs::msg::RobotTrajectory& trajectory) {
-        moveit::core::RobotState end(state);
-        const auto& points = trajectory.joint_trajectory.points;
-        if (!points.empty()) {
-            end.setVariablePositions(trajectory.joint_trajectory.joint_names, points.back().positions);
-            end.update();
-        }
-        return end;
-    };
-
-    moveit_msgs::msg::RobotTrajectory descent;
-    if (hover_height > 0.0) {
-        move_group.setStartState(state);
-        reach.descent = move_group.computeCartesianPath({EigenToPose(*goal)}, kEefStep, kJumpThreshold, descent, true);
-        state = after(descent);
-    } else {
-        reach.descent = 1.0;
-    }
+    reach.descent = hover_height > 0.0 ? plan(*goal, "LIN", true) : 1.0;
 
     if (reach.descent >= kMinFraction) {
         Eigen::Isometry3d end = *goal;
         end.translation() += Eigen::Vector3d(push_offset.x(), push_offset.y(), push_offset.z());
-        moveit_msgs::msg::RobotTrajectory push;
-        move_group.setStartState(state);
-        reach.push = move_group.computeCartesianPath({EigenToPose(end)}, kEefStep, kJumpThreshold, push, false);
+        reach.push = plan(end, "LIN", false);
     }
 
     move_group.setStartStateToCurrentState();
