@@ -22,6 +22,26 @@
 class UnitreeMoveitInterface
 {
 public:
+    // Dojazd do pozy ataku (moveToAttackPose).
+    struct AttackOptions
+    {
+        // Tolerancje celu i czas planowania dojazdu bezkolizyjnego (OMPL/Pilz PTP).
+        double position_tolerance = 0.005;
+        double orientation_tolerance = 0.05;
+        double planning_time = 1.5;
+
+        // > 0: dojazd do pozy o tyle wyżej i stamtąd pionowo w dół (Pilz LIN). Opadająca dłoń nie wjeżdża
+        // wtedy w stół przy kostce, a korekta ugięcia odbywa się nad nią.
+        double hover_height = 0.0;
+
+        // Korekta ugięcia (ArmController::correctSag) nad pozą ataku i w niej: tyle ruchów korekcyjnych
+        // najwyżej, do uchybu tolerance [m], każdy pomiar po settle_time [s]. 0 wyłącza. Działa tylko
+        // z planowaniem od stanu zadanego.
+        int sag_correction_iterations = 0;
+        double sag_correction_tolerance = 0.004;
+        double settle_time = 0.5;
+    };
+
     UnitreeMoveitInterface(rclcpp::Node::SharedPtr node);
     void init();
     bool moveToCube(const std::string& cube_name, const std::string& arm_name);
@@ -54,8 +74,10 @@ public:
     void setCube(const std::string& cube_name, const geometry_msgs::msg::PoseStamped& pose, double size,
                  const std::optional<std_msgs::msg::ColorRGBA>& color = std::nullopt);
 
-    // Ustawia stół w scenie kolizji i jako marker RViz. Pose to środek prostopadłościanu.
-    void setTable(const geometry_msgs::msg::PoseStamped& pose, const tf2::Vector3& size);
+    // Ustawia stół w scenie kolizji i jako marker RViz. Pose to środek prostopadłościanu, którego wierzch
+    // leży safety_margin nad prawdziwym blatem: na czas pchnięcia i drugiej próby powrotu stół zostaje
+    // w scenie obniżony o ten margines (wierzch na blacie), a nie znika.
+    void setTable(const geometry_msgs::msg::PoseStamped& pose, const tf2::Vector3& size, double safety_margin = 0.0);
 
     // Ruch bezkolizyjny nadgarstka (OMPL) do transformaty ataku. Pchnięcie startuje z miejsca, w którym
     // dłoń faktycznie stanęła, więc tolerancja pozycji musi być wyraźnie mniejsza od kostki.
@@ -65,20 +87,42 @@ public:
                           double orientation_tolerance = 0.05,
                           double planning_time = 1.5);
 
+    // Jak wyżej, z opcjonalnym dojazdem z góry i korektą ugięcia (AttackOptions).
+    bool moveToAttackPose(const std::string& arm_name,
+                          const geometry_msgs::msg::PoseStamped& attack_pose,
+                          const AttackOptions& options);
+
+    // Ruch liniowy nadgarstka do pozy (pelvis) przy obecnej scenie, potem korekta ugięcia w niej (options).
+    bool moveLinearTo(const std::string& arm_name, const geometry_msgs::msg::PoseStamped& pose,
+                      const AttackOptions& options);
+
+    // Ruch liniowy nadgarstka o offset (pelvis) od pozy, od której planują ruchy (zadanej albo zmierzonej).
+    bool moveLinearBy(const std::string& arm_name, const tf2::Vector3& offset);
+
+    // Próbkowanie stołu: dłoń schodzi pionowo, wolno (velocity_scaling), najwyżej o max_descent, aż płytka
+    // oprze się o blat (ArmController::descendUntilContact). Na ten czas stół i kostki znikają ze sceny.
+    // Zwraca zmierzoną pozę nadgarstka z chwili kontaktu (pelvis) albo nic, gdy kontaktu nie było.
+    std::optional<geometry_msgs::msg::PoseStamped> probeTable(const std::string& arm_name, double max_descent,
+                                                              double velocity_scaling, double threshold,
+                                                              double settle_time);
+
     // Pcha jednym ruchem liniowym (Pilz LIN) wszystkie kostki z cube_names (jedną lub dwie sąsiednie):
     // dłoń jedzie o hand_offset (w ramce pelvis), a po udanym ruchu kostki w scenie przesuwają się o
     // cube_offset. Potem dłoń odsuwa się o retreat_distance wstecz i o retreat_lift w górę. Kostki z
-    // cube_names i ignored_cubes oraz stół znikają na ten czas ze sceny kolizji: oba ruchy są proste i
-    // nie zbliżają dłoni do stołu, a na prawdziwym robocie ramię opada i jego zmierzony stan bywa już
-    // w marginesie stołu, z którego MoveIt nie zaplanuje żadnego ruchu.
-    // Zwraca false, gdy nie udało się wykonać pchnięcia.
+    // cube_names i ignored_cubes znikają na ten czas ze sceny kolizji, a stół zostaje obniżony o swój
+    // margines: plan nie zejdzie poniżej blatu, a dłoń stojąca w marginesie nie blokuje planu.
+    // Ścieżkę kartezjańską krótszą niż pełna wykonuje, gdy obejmuje co najmniej min_push_fraction drogi;
+    // *cube_fraction dostaje wtedy ułamek cube_offset, o który kostki faktycznie przejechały (o tyle
+    // przesuwają się też w scenie). Zwraca false, gdy nie udało się wykonać pchnięcia.
     bool moveWithCubes(const std::vector<std::string>& cube_names,
                        const std::string& arm_name,
                        const tf2::Vector3& hand_offset,
                        const tf2::Vector3& cube_offset,
                        double retreat_distance,
                        const std::vector<std::string>& ignored_cubes = {},
-                       double retreat_lift = 0.0);
+                       double retreat_lift = 0.0,
+                       double min_push_fraction = 1.0,
+                       double* cube_fraction = nullptr);
 
     // Obraca talię (yaw w radianach, ruch trwa duration sekund). Ramiona powinny stać w safe_pose:
     // ten ruch nie jest planowany przez MoveIt.
@@ -86,6 +130,13 @@ public:
 
     // Skalowanie prędkości i przyspieszenia kolejnych ruchów ramion (0, 1].
     void setVelocityScaling(double scaling);
+
+    // Plany ramion od stanu zadanego (ArmController::setPlanFromCommandedState).
+    void setPlanFromCommandedState(bool enabled);
+
+    // Loguje cel, pozę zadaną (referencja kontrolera) i zmierzoną nadgarstka ramienia: ugięcie wprost w logu.
+    void logArmPose(const std::string& arm_name, const std::string& label,
+                    const std::optional<geometry_msgs::msg::PoseStamped>& target = std::nullopt);
 
     // Przerywa wykonywany ruch ramion i odrzuca wszystkie kolejne ruchy. Bezpieczne z innego wątku.
     void stop();
@@ -107,9 +158,12 @@ private:
     // Stół z setTable, żeby wrócił do sceny po pchnięciu.
     std::optional<geometry_msgs::msg::PoseStamped> table_pose_;
 
+    // Stół w scenie obniżony o drop (wierzch niżej, spód bez zmian); 0 przywraca go z setTable.
+    void placeTable(double drop);
+
     // Pionowe uniesienie dłoni przed drugą próbą powrotu do safe_pose.
     // Ruch move, a gdy się nie uda: arm_names w górę bez stołu i kostek w scenie, potem druga próba
-    // przy blacie obniżonym o kReturnTableDrop.
+    // przy blacie obniżonym o jego margines (wierzch na prawdziwym blacie, nie niżej).
     bool moveWithLiftFallback(const std::function<bool()>& move, const std::vector<std::string>& arm_names,
                               const std::string& pose_name);
 
@@ -123,7 +177,6 @@ private:
     rclcpp::Client<moveit_msgs::srv::ApplyPlanningScene>::SharedPtr apply_scene_client_;
 
     static constexpr double kStartLift = 0.08;
-    // O tyle niżej stoi blat w scenie przy drugiej próbie powrotu (margines stołu 1 cm plus zapas).
-    static constexpr double kReturnTableDrop = 0.02;
     tf2::Vector3 table_size_;
+    double table_margin_ = 0.0;
 };

@@ -16,6 +16,7 @@ find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(tf2_ros REQUIRED) # <-- DODANO: Wymagane dla transformacji TF2
 find_package(std_msgs REQUIRED)
+find_package(control_msgs REQUIRED) # referencje JointTrajectoryController (planowanie od stanu zadanego)
 find_package(trajectory_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 
@@ -44,6 +45,7 @@ ament_target_dependencies(
   "tf2_geometry_msgs"
   "tf2_ros"
   "std_msgs"
+  "control_msgs"
   "trajectory_msgs"
   "visualization_msgs"
 )
@@ -96,6 +98,7 @@ ament_export_dependencies(
   tf2_geometry_msgs
   tf2_ros
   std_msgs
+  control_msgs
   trajectory_msgs
   visualization_msgs
 )
