@@ -365,7 +365,8 @@ bool UnitreeMoveitInterface::moveWithCubes(
     const std::vector<std::string>& ignored_cubes,
     double retreat_lift,
     double min_push_fraction,
-    double* cube_fraction)
+    double* cube_fraction,
+    bool finish_partial)
 {
     if(cube_fraction != nullptr)
     {
@@ -387,6 +388,20 @@ bool UnitreeMoveitInterface::moveWithCubes(
 
     double hand_fraction = 0.0;
     const bool success = arm_controller_.pushCubeWithPilz(arm_name, hand_offset, min_push_fraction, &hand_fraction);
+
+    // Ścieżka urwana na skoku IK albo granicy zasięgu: od miejsca, w którym stanęła, IK często znajduje
+    // dalszą część (inna gałąź rozwiązań od nowego stanu startowego).
+    constexpr double kMinRest = 0.1;
+    if(success && finish_partial && hand_fraction < 1.0)
+    {
+        double rest = 0.0;
+        RCLCPP_INFO(node_->get_logger(), "Pchnięcie ramieniem %s urwane po %.0f%%: dokańczam resztę drogi.",
+                    arm_name.c_str(), 100.0 * hand_fraction);
+        if(arm_controller_.pushCubeWithPilz(arm_name, hand_offset * (1.0 - hand_fraction), kMinRest, &rest))
+        {
+            hand_fraction += (1.0 - hand_fraction) * rest;
+        }
+    }
     logArmPose(arm_name, "Koniec pchnięcia");
 
     // Odjazd przed powrotem kostek i stołu do sceny: inaczej kolejny plan startowałby w kolizji z dotykaną
@@ -432,6 +447,18 @@ bool UnitreeMoveitInterface::moveWithCubes(
         *cube_fraction = moved;
     }
     return success;
+}
+
+ArmController::Reach UnitreeMoveitInterface::checkReach(
+    const std::string& arm_name, const geometry_msgs::msg::PoseStamped& attack_pose, double hover_height,
+    const tf2::Vector3& hand_offset, double waist_yaw)
+{
+    const ArmController::Reach reach =
+        arm_controller_.checkReach(arm_name, attack_pose, hover_height, hand_offset, waist_yaw);
+    RCLCPP_INFO(node_->get_logger(), "Zasięg ramienia %s przy talii %.2f rad: zawis %s, zejście %.0f%%, pchnięcie %.0f%%",
+                arm_name.c_str(), waist_yaw, reach.hover ? "tak" : "nie (IK)", 100.0 * reach.descent,
+                100.0 * reach.push);
+    return reach;
 }
 
 bool UnitreeMoveitInterface::moveWaist(double yaw, double duration)

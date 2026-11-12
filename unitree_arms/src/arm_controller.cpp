@@ -437,6 +437,77 @@ bool ArmController::moveLinearTo(const std::string& arm_name,
     return linearMove(arm_name, move_group, *start, EigenToPose(*goal), partial_fraction, fraction);
 }
 
+ArmController::Reach ArmController::checkReach(const std::string& arm_name,
+                                               const geometry_msgs::msg::PoseStamped& attack,
+                                               double hover_height,
+                                               const tf2::Vector3& push_offset,
+                                               double waist_yaw)
+{
+    Reach reach;
+    const auto group = movegroups_.find(arm_name);
+    if (group == movegroups_.end()) {
+        RCLCPP_ERROR(node_->get_logger(), "Nieznana nazwa ramienia: %s", arm_name.c_str());
+        return reach;
+    }
+    moveit::planning_interface::MoveGroupInterface& move_group = *group->second;
+
+    const auto start = startState({arm_name}, 1.0);
+    if (!start) {
+        return reach;
+    }
+    moveit::core::RobotState state(*start);
+    if (state.getRobotModel()->hasJointModel("waist_yaw_joint")) {
+        state.setVariablePosition("waist_yaw_joint", waist_yaw);
+        state.update();
+    }
+
+    const auto goal = toPlanningFrame(state, attack);
+    const auto* group_model = state.getJointModelGroup(move_group.getName());
+    if (!goal || group_model == nullptr) {
+        return reach;
+    }
+    Eigen::Isometry3d hover = *goal;
+    hover.translation().z() += std::max(0.0, hover_height);
+
+    // Ziarno IK: ramię w pozie startowej, jak przy prawdziwym dojeździe.
+    constexpr double kIkTimeout = 0.1;
+    reach.hover = state.setFromIK(group_model, hover, move_group.getEndEffectorLink(), kIkTimeout);
+    if (!reach.hover) {
+        return reach;
+    }
+    state.update();
+
+    const auto after = [&](const moveit_msgs::msg::RobotTrajectory& trajectory) {
+        moveit::core::RobotState end(state);
+        const auto& points = trajectory.joint_trajectory.points;
+        if (!points.empty()) {
+            end.setVariablePositions(trajectory.joint_trajectory.joint_names, points.back().positions);
+            end.update();
+        }
+        return end;
+    };
+
+    moveit_msgs::msg::RobotTrajectory descent;
+    if (hover_height > 0.0) {
+        move_group.setStartState(state);
+        reach.descent = move_group.computeCartesianPath({EigenToPose(*goal)}, kEefStep, kJumpThreshold, descent, true);
+        state = after(descent);
+    } else {
+        reach.descent = 1.0;
+    }
+
+    if (reach.descent >= kMinFraction) {
+        Eigen::Isometry3d end = *goal;
+        end.translation() += Eigen::Vector3d(push_offset.x(), push_offset.y(), push_offset.z());
+        moveit_msgs::msg::RobotTrajectory push;
+        move_group.setStartState(state);
+        reach.push = move_group.computeCartesianPath({EigenToPose(end)}, kEefStep, kJumpThreshold, push, false);
+    }
+
+    move_group.setStartStateToCurrentState();
+    return reach;
+}
+
 bool ArmController::correctSag(const std::string& arm_name, const geometry_msgs::msg::PoseStamped& target,
                                int iterations, double tolerance, double settle_time)
 {

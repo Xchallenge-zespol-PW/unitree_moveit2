@@ -99,6 +99,19 @@ public:
                                                          double velocity_scaling, double threshold,
                                                          double settle_time);
 
+    // Zasięg ramienia dla jednego podejścia, bez ruchu: IK zawisu (attack + hover_height w górę) od stanu
+    // startowego ramienia z talią ustawioną na waist_yaw, ścieżka kartezjańska zawis -> atak (z obecną sceną)
+    // i atak -> atak + push_offset (bez kolizji: pchnięcie zdejmuje kostki ze sceny). Ułamki jak
+    // computeCartesianPath, z tym samym progiem skoku co ruchy liniowe.
+    struct Reach
+    {
+        bool hover = false;
+        double descent = 0.0;
+        double push = 0.0;
+    };
+    Reach checkReach(const std::string& arm_name, const geometry_msgs::msg::PoseStamped& attack,
+                     double hover_height, const tf2::Vector3& push_offset, double waist_yaw);
+
     // Rama planowania (model) i nazwa ogniwa końcowego grupy.
     std::string planningFrame() const;
     std::string endEffectorLink(const std::string& arm_name);

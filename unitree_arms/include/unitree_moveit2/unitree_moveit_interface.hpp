@@ -113,7 +113,9 @@ public:
     // margines: plan nie zejdzie poniżej blatu, a dłoń stojąca w marginesie nie blokuje planu.
     // Ścieżkę kartezjańską krótszą niż pełna wykonuje, gdy obejmuje co najmniej min_push_fraction drogi;
     // *cube_fraction dostaje wtedy ułamek cube_offset, o który kostki faktycznie przejechały (o tyle
-    // przesuwają się też w scenie). Zwraca false, gdy nie udało się wykonać pchnięcia.
+    // przesuwają się też w scenie). Z finish_partial urwane pchnięcie dostaje jedną próbę dokończenia
+    // reszty drogi od miejsca, w którym stanęło (nowa prosta, nowe IK). Zwraca false, gdy nie udało się
+    // wykonać pchnięcia.
     bool moveWithCubes(const std::vector<std::string>& cube_names,
                        const std::string& arm_name,
                        const tf2::Vector3& hand_offset,
@@ -122,7 +124,13 @@ public:
                        const std::vector<std::string>& ignored_cubes = {},
                        double retreat_lift = 0.0,
                        double min_push_fraction = 1.0,
-                       double* cube_fraction = nullptr);
+                       double* cube_fraction = nullptr,
+                       bool finish_partial = false);
+
+    // Sprawdza bez ruchu, czy ramię sięgnie zawisu, zejdzie do pozy ataku i przepcha kostki o hand_offset
+    // przy talii obróconej o waist_yaw (ArmController::checkReach); wynik loguje.
+    ArmController::Reach checkReach(const std::string& arm_name, const geometry_msgs::msg::PoseStamped& attack_pose,
+                                    double hover_height, const tf2::Vector3& hand_offset, double waist_yaw);
 
     // Obraca talię (yaw w radianach, ruch trwa duration sekund). Ramiona powinny stać w safe_pose:
     // ten ruch nie jest planowany przez MoveIt.
