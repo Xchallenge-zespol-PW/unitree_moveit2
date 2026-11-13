@@ -79,6 +79,10 @@ public:
     // w scenie obniżony o ten margines (wierzch na blacie), a nie znika.
     void setTable(const geometry_msgs::msg::PoseStamped& pose, const tf2::Vector3& size, double safety_margin = 0.0);
 
+    // Ustawia dowolny prostopadłościan (np. część regału) w scenie kolizji. W odróżnieniu od stołu nie jest
+    // obniżany na czas pchnięcia: zostaje w scenie, dopóki clearScene go nie usunie.
+    void setBox(const std::string& name, const geometry_msgs::msg::PoseStamped& pose, const tf2::Vector3& size);
+
     // Ruch bezkolizyjny nadgarstka (OMPL) do transformaty ataku. Pchnięcie startuje z miejsca, w którym
     // dłoń faktycznie stanęła, więc tolerancja pozycji musi być wyraźnie mniejsza od kostki.
     bool moveToAttackPose(const std::string& arm_name,

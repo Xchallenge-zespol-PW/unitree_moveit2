@@ -206,6 +206,12 @@ void UnitreeMoveitInterface::setTable(const geometry_msgs::msg::PoseStamped& pos
     collision_manager_.addTable("table", pose, size);
 }
 
+void UnitreeMoveitInterface::setBox(const std::string& name, const geometry_msgs::msg::PoseStamped& pose,
+                                    const tf2::Vector3& size)
+{
+    collision_manager_.addTable(name, pose, size);
+}
+
 void UnitreeMoveitInterface::placeTable(double drop)
 {
     if(!table_pose_)

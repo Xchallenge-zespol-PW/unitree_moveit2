@@ -7,7 +7,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
 
-def build_moveit_config(octomap=False):
+def build_moveit_config(octomap=False, robot_urdf="unitree_g1.urdf", srdf="g1_29dof.srdf"):
     pkg_share = Path(get_package_share_directory("g1_moveit"))
     
     config = (
@@ -15,8 +15,9 @@ def build_moveit_config(octomap=False):
             robot_name="g1_29dof",
             package_name="g1_moveit",
         )
-        .robot_description(file_path=str(pkg_share / "config" / "g1_29dof.urdf.xacro"))
-        .robot_description_semantic(file_path=str(pkg_share / "config" / "g1_29dof.srdf"))
+        .robot_description(file_path=str(pkg_share / "config" / "g1_29dof.urdf.xacro"),
+                           mappings={"robot_urdf": robot_urdf})
+        .robot_description_semantic(file_path=str(pkg_share / "config" / srdf))
         .robot_description_kinematics(file_path=str(pkg_share / "config" / "kinematics.yaml"))
         .joint_limits(file_path=str(pkg_share / "config" / "joint_limits.yaml"))
         .trajectory_execution(file_path=str(pkg_share / "config" / "moveit_controllers.yaml"))
@@ -37,7 +38,11 @@ def _launch_sdk_setup(context):
     use_sim_time_val = LaunchConfiguration("use_sim_time").perform(context).lower() == "true"
     
     octomap_val = LaunchConfiguration("octomap").perform(context).lower() == "true"
-    moveit_config = build_moveit_config(octomap_val)
+    moveit_config = build_moveit_config(
+        octomap_val,
+        LaunchConfiguration("robot_urdf").perform(context),
+        LaunchConfiguration("srdf").perform(context),
+    )
     
     # Pobieramy słownik i jawnie wstrzykmujemy use_sim_time wszędzie, gdzie się da
     move_group_parameters = moveit_config.to_dict()
@@ -90,6 +95,16 @@ def generate_launch_description():
                 "use_sim_time",
                 default_value="false",
                 description="Use simulation clock from /clock",
+            ),
+            DeclareLaunchArgument(
+                "robot_urdf",
+                default_value="unitree_g1.urdf",
+                description="Robot model in unitree_description/urdf, e.g. unitree_g1_task_2.urdf (adapters of task 2)",
+            ),
+            DeclareLaunchArgument(
+                "srdf",
+                default_value="g1_29dof.srdf",
+                description="SRDF in g1_moveit/config matching robot_urdf, e.g. g1_29dof_task_2.srdf",
             ),
             DeclareLaunchArgument(
                 "octomap",

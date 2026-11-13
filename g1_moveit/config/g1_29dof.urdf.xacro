@@ -1,9 +1,12 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="g1_29dof">
     <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+    <!-- Robot model of unitree_description/urdf: unitree_g1.urdf (rubber hands) or the adapters of a task
+         (unitree_g1_task_2.urdf, with its SRDF g1_29dof_task_2.srdf: move_group robot_urdf:=, srdf:=). -->
+    <xacro:arg name="robot_urdf" default="unitree_g1.urdf" />
 
     <!-- Import g1_29dof urdf file -->
-    <xacro:include filename="$(find unitree_description)/urdf/unitree_g1.urdf" />
+    <xacro:include filename="$(find unitree_description)/urdf/$(arg robot_urdf)" />
 
     <!-- Import control_xacro -->
     <xacro:include filename="$(find unitree_description)/xacro/ros2_control/ros2_control.xacro" />
