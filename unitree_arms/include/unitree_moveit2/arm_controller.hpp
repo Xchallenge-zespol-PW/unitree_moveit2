@@ -60,6 +60,11 @@ public:
     // ostatnią, w której ręce już stoją (każdy przegub bliżej niż tolerance [rad]).
     bool moveThroughPoses(const std::vector<std::string>& pose_names, double tolerance = 0.05);
 
+    // Czy obie ręce stoją w pozie z SRDF (każdy przegub bliżej niż tolerance [rad]).
+    bool atNamedPose(const std::string& pose_name, double tolerance = 0.05);
+
+    double velocityScaling() const { return velocity_scaling_; }
+
     // Obraca talię przez /waist_yaw_controller/joint_trajectory, poza MoveIt: bez planowania
     // i sprawdzania kolizji, więc ramiona powinny wtedy stać w bezpiecznej pozycji.
     // Czeka, aż joint_states pokaże pozycję docelową.

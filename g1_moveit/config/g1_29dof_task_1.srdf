@@ -118,6 +118,46 @@
         <joint name="right_wrist_yaw_joint" value="0" />
     </group_state>
 
+    <!-- First waypoint of the raise from the hanging arms (and last of the lowering): upper arm forward and out,
+         plate up. The direct move from the zero pose (forearm forward, plate over the table 8 cm above it) to
+         exercise_1_side drove the plate tip 5.7 cm into the table; through this pose it stays above its
+         starting height, and 30 cm over the table from here to exercise_1_side. -->
+    <group_state name="exercise_1_lift" group="both_arms">
+        <joint name="left_elbow_joint" value="0.6" />
+        <joint name="left_shoulder_pitch_joint" value="-0.6" />
+        <joint name="left_shoulder_roll_joint" value="1.2" />
+        <joint name="left_shoulder_yaw_joint" value="0" />
+        <joint name="left_wrist_pitch_joint" value="0" />
+        <joint name="left_wrist_roll_joint" value="0" />
+        <joint name="left_wrist_yaw_joint" value="0" />
+        <joint name="right_elbow_joint" value="0.6" />
+        <joint name="right_shoulder_pitch_joint" value="-0.6" />
+        <joint name="right_shoulder_roll_joint" value="-1.2" />
+        <joint name="right_shoulder_yaw_joint" value="0" />
+        <joint name="right_wrist_pitch_joint" value="0" />
+        <joint name="right_wrist_roll_joint" value="0" />
+        <joint name="right_wrist_yaw_joint" value="0" />
+    </group_state>
+
+    <!-- Straight arms hanging 23 deg out to the side, plates down: where exercise_1_side goes after the task,
+         slowly, only by the shoulder roll (lowerArms); clear of the legs and of the table. -->
+    <group_state name="exercise_1_down" group="both_arms">
+        <joint name="left_elbow_joint" value="1.5718" />
+        <joint name="left_shoulder_pitch_joint" value="0" />
+        <joint name="left_shoulder_roll_joint" value="0.4" />
+        <joint name="left_shoulder_yaw_joint" value="0" />
+        <joint name="left_wrist_pitch_joint" value="0" />
+        <joint name="left_wrist_roll_joint" value="0" />
+        <joint name="left_wrist_yaw_joint" value="0" />
+        <joint name="right_elbow_joint" value="1.5660" />
+        <joint name="right_shoulder_pitch_joint" value="0" />
+        <joint name="right_shoulder_roll_joint" value="-0.4" />
+        <joint name="right_shoulder_yaw_joint" value="0" />
+        <joint name="right_wrist_pitch_joint" value="0" />
+        <joint name="right_wrist_roll_joint" value="0" />
+        <joint name="right_wrist_yaw_joint" value="0" />
+    </group_state>
+
     <!-- exercise_1_start with the arms still out to the side -->
     <group_state name="exercise_1_side_up" group="both_arms">
         <joint name="left_elbow_joint" value="1.5718" />
@@ -134,6 +174,28 @@
         <joint name="right_wrist_pitch_joint" value="0.0105" />
         <joint name="right_wrist_roll_joint" value="-0.0001" />
         <joint name="right_wrist_yaw_joint" value="0.0001" />
+    </group_state>
+
+    <!-- Rest pose between the pushes of exercise 1 (rest_pose of cube_sorting_node): the wrist about 34 cm
+         over the table top, out to the side, the plate forward and up. Every point of the arm projects at
+         least 119 px (left) and 255 px (right) outside the 640x480 colour image of the calibrated d435_joint,
+         and the arm is at most 0.9 rad per joint from the attack poses and the push ends seen in the
+         simulation (exercise_1_start: 2.6 rad, a Pilz PTP twice as long). -->
+    <group_state name="exercise_1_ready" group="both_arms">
+        <joint name="left_elbow_joint" value="0.67" />
+        <joint name="left_shoulder_pitch_joint" value="-1.04" />
+        <joint name="left_shoulder_roll_joint" value="0.89" />
+        <joint name="left_shoulder_yaw_joint" value="-0.28" />
+        <joint name="left_wrist_pitch_joint" value="-0.12" />
+        <joint name="left_wrist_roll_joint" value="-0.82" />
+        <joint name="left_wrist_yaw_joint" value="0.57" />
+        <joint name="right_elbow_joint" value="0.67" />
+        <joint name="right_shoulder_pitch_joint" value="-1.04" />
+        <joint name="right_shoulder_roll_joint" value="-0.89" />
+        <joint name="right_shoulder_yaw_joint" value="0.28" />
+        <joint name="right_wrist_pitch_joint" value="-0.12" />
+        <joint name="right_wrist_roll_joint" value="0.82" />
+        <joint name="right_wrist_yaw_joint" value="-0.57" />
     </group_state>
 
     <!--END EFFECTOR: Purpose: Represent information about an end effector.-->

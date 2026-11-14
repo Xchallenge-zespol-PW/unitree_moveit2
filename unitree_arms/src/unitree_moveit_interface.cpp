@@ -516,8 +516,23 @@ bool UnitreeMoveitInterface::moveToStart()
 
 bool UnitreeMoveitInterface::moveArmToStart(const std::string& arm_name)
 {
-    return moveWithLiftFallback([this, arm_name]() { return arm_controller_.moveArmToNamedPose(arm_name, "exercise_1_start"); },
-                                {arm_name}, "exercise_1_start");
+    return moveArmToNamedPose(arm_name, "exercise_1_side");
+}
+
+bool UnitreeMoveitInterface::moveArmToNamedPose(const std::string& arm_name, const std::string& pose_name)
+{
+    return moveWithLiftFallback([this, arm_name, pose_name]() { return arm_controller_.moveArmToNamedPose(arm_name, pose_name); },
+                                {arm_name}, pose_name);
+}
+
+bool UnitreeMoveitInterface::lowerArms(double velocity_scaling)
+{
+    const double previous = arm_controller_.velocityScaling();
+    arm_controller_.setVelocityScaling(velocity_scaling);
+    const bool lowered =
+        arm_controller_.moveThroughPoses({"exercise_1_start", "exercise_1_side_up", "exercise_1_side", "exercise_1_down"});
+    arm_controller_.setVelocityScaling(previous);
+    return lowered;
 }
 
 bool UnitreeMoveitInterface::moveWithLiftFallback(const std::function<bool()>& move,
@@ -653,7 +668,7 @@ void UnitreeMoveitInterface::setAllowedCollisions(const moveit_msgs::msg::Allowe
 
 bool UnitreeMoveitInterface::handsUpPose()
 {
-    return arm_controller_.moveToPose("exercise_1_start");
+    return arm_controller_.moveThroughPoses({"exercise_1_side"}) || arm_controller_.moveToPose("exercise_1_side");
 }
 
 bool UnitreeMoveitInterface::moveToNamedPose(const std::string& pose_name)
@@ -663,5 +678,10 @@ bool UnitreeMoveitInterface::moveToNamedPose(const std::string& pose_name)
 
 bool UnitreeMoveitInterface::raiseArmsToStart()
 {
-    return arm_controller_.moveThroughPoses({"exercise_1_side", "exercise_1_side_up", "exercise_1_start"});
+    // Opuszczone bokiem (lowerArms) wracają prosto w bok; inne, np. przedramiona do przodu nad stołem, najpierw
+    // unoszą płytki.
+    if (arm_controller_.atNamedPose("exercise_1_down")) {
+        return arm_controller_.moveThroughPoses({"exercise_1_side"});
+    }
+    return arm_controller_.moveThroughPoses({"exercise_1_lift", "exercise_1_side"});
 }

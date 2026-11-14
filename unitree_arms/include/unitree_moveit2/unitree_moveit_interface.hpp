@@ -48,16 +48,24 @@ public:
     bool moveWithCube(const std::string& cube_name, const std::string& arm_name);
     bool moveToStart();
 
-    // Tylko to ramię do jego połowy exercise_1_start (uniesione, poza widokiem kamery); drugie stoi.
+    // Tylko to ramię do jego połowy exercise_1_side (w bok, poza widokiem kamery); drugie stoi.
     // Pozycja, z której robot ogląda stół, więc tu robiona jest migawka kostek.
     bool moveArmToStart(const std::string& arm_name);
+    // Jak moveArmToStart, do połowy dowolnej pozy pose_name z SRDF.
+    bool moveArmToNamedPose(const std::string& arm_name, const std::string& pose_name);
+    // Obie ręce do pozycji startowej exercise_1_side (Pilz PTP, RRTConnect jako zapas).
     bool handsUpPose();
+
+    // Z pozycji startowej (exercise_1_side, także z exercise_1_start) bokiem w dół do exercise_1_down, ze
+    // skalowaniem velocity_scaling; potem wraca poprzednie.
+    bool lowerArms(double velocity_scaling);
 
     // Obie ręce do pozy z SRDF (group_state grupy both_arms), np. exercise_2_rest.
     bool moveToNamedPose(const std::string& pose_name);
 
-    // Podnosi opuszczone ręce do exercise_1_start bokiem, nie przodem, gdzie stoi stół: wyprostowane
-    // na bok (exercise_1_side), obrót wokół własnej osi (exercise_1_side_up), potem w górę.
+    // Podnosi opuszczone ręce do pozycji startowej exercise_1_side (wyprostowane w bok, nic nad stołem:
+    // regulamin 3.2.6) bokiem, nie przodem, gdzie stoi stół: z exercise_1_down prosto w bok, z innych
+    // przez exercise_1_lift (płytki w górę).
     // Ruchy Pilz PTP, bez losowania drogi, więc nie wymagają stołu w scenie kolizji.
     bool raiseArmsToStart();
 

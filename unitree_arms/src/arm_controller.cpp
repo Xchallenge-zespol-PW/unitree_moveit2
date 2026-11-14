@@ -814,6 +814,21 @@ bool ArmController::moveThroughPoses(const std::vector<std::string>& pose_names,
     return success;
 }
 
+bool ArmController::atNamedPose(const std::string& pose_name, double tolerance)
+{
+    const auto state = startState({left_group_name_, right_group_name_});
+    const auto target = both_arms_.getNamedTargetValues(pose_name);
+    if (!state || target.empty()) {
+        return false;
+    }
+    for (const auto& [joint, value] : target) {
+        if (std::abs(state->getVariablePosition(joint) - value) >= tolerance) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool ArmController::executePlan(
     moveit::planning_interface::MoveGroupInterface& move_group,
     const moveit::planning_interface::MoveGroupInterface::Plan& plan)
@@ -844,8 +859,9 @@ bool ArmController::moveWaist(double yaw, double duration)
     trajectory.points.push_back(point);
     waist_publisher_->publish(trajectory);
 
-    // Topic nie zwraca wyniku, więc koniec ruchu rozpoznajemy po stanie przegubu.
-    constexpr double kYawTolerance = 0.03;
+    // Topic nie zwraca wyniku, więc koniec ruchu rozpoznajemy po stanie przegubu. W symulacji talia staje
+    // 0.035 rad przed celem (PD pod ciężarem wysuniętej ręki); plany biorą potem jej zmierzoną pozycję.
+    constexpr double kYawTolerance = 0.05;
     constexpr double kExtraWait = 2.0;
     const auto deadline = std::chrono::steady_clock::now() +
         std::chrono::duration_cast<std::chrono::steady_clock::duration>(
