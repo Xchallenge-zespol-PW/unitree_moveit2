@@ -258,7 +258,8 @@ bool UnitreeMoveitInterface::moveToAttackPose(
     }
 
     // Ugięcie mierzone i poprawiane nad kostką: opadająca dłoń nie dotyka tam stołu.
-    if(!arm_controller_.correctSag(arm_name, approach, options.sag_correction_iterations,
+    if((hover <= 0.0 || options.sag_correction_above) &&
+       !arm_controller_.correctSag(arm_name, approach, options.sag_correction_iterations,
                                    options.sag_correction_tolerance, options.settle_time))
     {
         RCLCPP_WARN(node_->get_logger(), "Korekta ugięcia ramienia %s nad pozą ataku się nie udała.", arm_name.c_str());
@@ -525,6 +526,11 @@ bool UnitreeMoveitInterface::moveArmToNamedPose(const std::string& arm_name, con
                                 {arm_name}, pose_name);
 }
 
+bool UnitreeMoveitInterface::armAtNamedPose(const std::string& arm_name, const std::string& pose_name)
+{
+    return arm_controller_.atNamedPose(pose_name, 0.05, arm_name);
+}
+
 bool UnitreeMoveitInterface::lowerArms(double velocity_scaling)
 {
     const double previous = arm_controller_.velocityScaling();
@@ -676,12 +682,10 @@ bool UnitreeMoveitInterface::moveToNamedPose(const std::string& pose_name)
     return arm_controller_.moveToPose(pose_name);
 }
 
-bool UnitreeMoveitInterface::raiseArmsToStart()
+bool UnitreeMoveitInterface::raiseArmsToStart(bool through_lift)
 {
-    // Opuszczone bokiem (lowerArms) wracają prosto w bok; inne, np. przedramiona do przodu nad stołem, najpierw
-    // unoszą płytki.
-    if (arm_controller_.atNamedPose("exercise_1_down")) {
-        return arm_controller_.moveThroughPoses({"exercise_1_side"});
+    if (through_lift && !arm_controller_.atNamedPose("exercise_1_down")) {
+        return arm_controller_.moveThroughPoses({"exercise_1_lift", "exercise_1_side"});
     }
-    return arm_controller_.moveThroughPoses({"exercise_1_lift", "exercise_1_side"});
+    return arm_controller_.moveThroughPoses({"exercise_1_side"});
 }

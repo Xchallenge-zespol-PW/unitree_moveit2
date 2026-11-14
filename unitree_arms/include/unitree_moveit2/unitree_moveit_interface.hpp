@@ -40,6 +40,8 @@ public:
         int sag_correction_iterations = 0;
         double sag_correction_tolerance = 0.004;
         double settle_time = 0.5;
+        // false: z zawisem korekta tylko w pozie ataku, dłoń przechodzi nad kostką bez pomiaru.
+        bool sag_correction_above = true;
     };
 
     UnitreeMoveitInterface(rclcpp::Node::SharedPtr node);
@@ -53,6 +55,8 @@ public:
     bool moveArmToStart(const std::string& arm_name);
     // Jak moveArmToStart, do połowy dowolnej pozy pose_name z SRDF.
     bool moveArmToNamedPose(const std::string& arm_name, const std::string& pose_name);
+    // Czy ramię stoi w swojej połowie pozy pose_name (bez ruchu).
+    bool armAtNamedPose(const std::string& arm_name, const std::string& pose_name);
     // Obie ręce do pozycji startowej exercise_1_side (Pilz PTP, RRTConnect jako zapas).
     bool handsUpPose();
 
@@ -64,10 +68,11 @@ public:
     bool moveToNamedPose(const std::string& pose_name);
 
     // Podnosi opuszczone ręce do pozycji startowej exercise_1_side (wyprostowane w bok, nic nad stołem:
-    // regulamin 3.2.6) bokiem, nie przodem, gdzie stoi stół: z exercise_1_down prosto w bok, z innych
-    // przez exercise_1_lift (płytki w górę).
+    // regulamin 3.2.6) bokiem, nie przodem, gdzie stoi stół. through_lift: najpierw płytki w górę
+    // (exercise_1_lift), chyba że ręce stoją w exercise_1_down; w symulacji przedramiona startują do
+    // przodu nad stołem i prosto w bok płytki wjeżdżały w blat.
     // Ruchy Pilz PTP, bez losowania drogi, więc nie wymagają stołu w scenie kolizji.
-    bool raiseArmsToStart();
+    bool raiseArmsToStart(bool through_lift = false);
 
     // Pozycja ramki TF względem pelvis. Pusta, gdy TF jej nie zna.
     std::optional<geometry_msgs::msg::PoseStamped> getTransformByName(const std::string& name);

@@ -814,15 +814,21 @@ bool ArmController::moveThroughPoses(const std::vector<std::string>& pose_names,
     return success;
 }
 
-bool ArmController::atNamedPose(const std::string& pose_name, double tolerance)
+bool ArmController::atNamedPose(const std::string& pose_name, double tolerance, const std::string& arm_name)
 {
+    const auto group = movegroups_.find(arm_name);
+    if (!arm_name.empty() && group == movegroups_.end()) {
+        return false;
+    }
     const auto state = startState({left_group_name_, right_group_name_});
     const auto target = both_arms_.getNamedTargetValues(pose_name);
     if (!state || target.empty()) {
         return false;
     }
-    for (const auto& [joint, value] : target) {
-        if (std::abs(state->getVariablePosition(joint) - value) >= tolerance) {
+    const auto joints = arm_name.empty() ? both_arms_.getActiveJoints() : group->second->getActiveJoints();
+    for (const std::string& joint : joints) {
+        const auto value = target.find(joint);
+        if (value == target.end() || std::abs(state->getVariablePosition(joint) - value->second) >= tolerance) {
             return false;
         }
     }
