@@ -1,10 +1,13 @@
+
 # unitree_moveit2
 
 A complete **ROS 2 MoveIt 2** kinematics and motion planning repository for the **Unitree G1 (29-DOF)** humanoid robot, developed for the **X-Challenge** robotics competition.
 
 It includes the robot's SRDF/MoveIt configurations (with dedicated move groups), a high-level C++ interface for arm control, collision scene management, and obstacle removal utilities.
 
+## Competition Footage
 
+https://github.com/user-attachments/assets/aed1f3bb-9815-4813-bffa-e453b3d85db8
 
 ## Repository Structure
 
