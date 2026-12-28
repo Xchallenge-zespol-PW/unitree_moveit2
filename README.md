@@ -4,7 +4,7 @@ A complete **ROS 2 MoveIt 2** kinematics and motion planning repository for the 
 
 It includes the robot's SRDF/MoveIt configurations (with dedicated move groups), a high-level C++ interface for arm control, collision scene management, and obstacle removal utilities.
 
-[![Demo Video](https://img.youtube.com/vi/ErM8fduGZB0/0.jpg)](https://www.youtube.com/watch?v=ErM8fduGZB0)
+
 
 ## Repository Structure
 
