@@ -7,7 +7,7 @@ It includes the robot's SRDF/MoveIt configurations (with dedicated move groups),
 
 ## Competition Footage
 
-https://github.com/user-attachments/assets/aed1f3bb-9815-4813-bffa-e453b3d85db8
+https://github.com/user-attachments/assets/169c7de4-39a4-4a56-80bd-4b3ad2496732
 
 ## Repository Structure
 
